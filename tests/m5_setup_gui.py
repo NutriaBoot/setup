@@ -72,6 +72,13 @@ try:
     t.tap("OK", exact=True)
     t.wait_for("Test Date")
     m.q.screenshot(out / "shots" / "03-edited.png")
+    # Nested form: in, then back with the header's back button.
+    t.tap("Callback Tests")
+    t.wait_for("Test Password")
+    t.tap("‹", exact=True)
+    t.wait_for("Test Checkbox")
+    time.sleep(0.8)
+    expect(t.layout(newer=False).find("Test Password") is None, "back button returns from the nested form")
     t.tap("Exit", exact=True)
     t.wait_for("Yes")
     m.q.screenshot(out / "shots" / "04-save-prompt.png")

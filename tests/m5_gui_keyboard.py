@@ -114,6 +114,18 @@ try:
     m.q.screenshot(out / "shots" / "03-edited.png")
     print("  ok: toggle, choice, number, ordered list and date edited with keys")
 
+    # Nested form: Enter goes in, Esc comes back to the parent with the
+    # focus on the item that was opened.
+    focus_to("Callback Tests")
+    press("ret")
+    t.wait_for("Test Password", timeout=15)
+    m.q.screenshot(out / "shots" / "03b-subform.png")
+    press("esc")
+    t.wait_for("Test Checkbox", timeout=15)
+    time.sleep(0.8)
+    expect(t.layout(newer=False).find("Test Password") is None, "Esc returns from the nested form")
+    expect(focused_text() == "Callback Tests", "focus is back on the item that opened it")
+
     # Exit in the sidebar (Tab), then the save prompt: arrows pick the button.
     focus_to("Exit", key="tab", exact=True)
     press("ret")
