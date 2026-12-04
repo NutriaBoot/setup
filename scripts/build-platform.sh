@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build an upstream platform with SetupPkg integrated (upstream unmodified).
-# Usage: scripts/build-platform.sh <ovmf-x64|ovmf-ia32|armvirt-aarch64> <TUI|GUI> [DEBUG|RELEASE] [--lang EN|EN_JA] [--test] [-- extra build args]
+# Usage: scripts/build-platform.sh <ovmf-x64|ovmf-ia32x64|armvirt-aarch64> <TUI|GUI> [DEBUG|RELEASE] [--lang EN|EN_JA] [--test] [-- extra build args]
 set -eo pipefail
 PLAT="$1"; UI="$2"; TARGET="${3:-DEBUG}"; shift 2; [ $# -gt 0 ] && shift
 LANG_OPT=EN; TEST=""; EXTRA=()
@@ -19,7 +19,7 @@ set --
 
 case "$PLAT" in
   ovmf-x64) ARCH=X64 ;;
-  ovmf-ia32) ARCH=IA32 ;;
+  ovmf-ia32x64) ARCH="IA32 -a X64" ;;
   armvirt-aarch64) ARCH=AARCH64 ;;
   *) echo "unknown platform $PLAT" >&2; exit 2 ;;
 esac
@@ -28,4 +28,4 @@ DSC=$(python3 "$SCRIPT_DIR/gen_platform.py" --edk2 "$EDK2_SRC" --out "$WORKSPACE
       --platform "$PLAT" --ui "$UI" --lang "$LANG_OPT" $TEST \
       --roots "$SETUP_ROOT:$UI_ROOT/edk2-tui:$UI_ROOT/edk2-gui:$UI_ROOT/edk2-virtual-keyboard")
 cd "$WORKSPACE"
-build -p "$DSC" -a "$ARCH" -b "$TARGET" -t "${TOOLCHAIN:-GCC}" -n "$(nproc)" "${EXTRA[@]}"
+build -p "$DSC" -a $ARCH -b "$TARGET" -t "${TOOLCHAIN:-GCC}" -n "$(nproc)" "${EXTRA[@]}"

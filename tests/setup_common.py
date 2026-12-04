@@ -22,16 +22,28 @@ class Machine:
         self.splash_ms = splash_ms
         self.q = None
         self.shots = 0
-        self.debug_log = self.out / "debug.log"
+        # ArmVirt prints DEBUG output on the serial console (no debug port).
+        self.debug_log = self.out / ("serial.log" if arch == "AARCH64" else "debug.log")
+
+    def _pad(self, name, raw):
+        src, dst = self.fw / name, self.fw / raw
+        if not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime:
+            data = src.read_bytes()
+            dst.write_bytes(data + b"\0" * (64 * 1024 * 1024 - len(data)))
+        return dst
 
     def start(self):
         extra = ["-boot", "menu=on,splash-time=%d" % self.splash_ms] + self.extra
+        machine, cpu, mem = "q35", None, "512M"
         if self.arch in ("X64", "IA32"):
             extra += ["-debugcon", "file:" + str(self.debug_log), "-global", "isa-debugcon.iobase=0x402"]
-        code = self.fw / ("OVMF_CODE.fd" if self.arch != "AARCH64" else "QEMU_EFI-pflash.raw")
-        vars_ = self.fw / ("OVMF_VARS.fd" if self.arch != "AARCH64" else "QEMU_VARS-pflash.raw")
-        cfg = QemuConfig(qemu=find_qemu(self.arch), code_fd=code, vars_fd=vars_, workdir=self.out,
-                         esp_dir=self.esp, extra=extra, fresh_vars=self.fresh)
+            code, vars_ = self.fw / "OVMF_CODE.fd", self.fw / "OVMF_VARS.fd"
+        else:
+            machine, cpu, mem = "virt", "cortex-a57", "1G"
+            extra += ["-device", "qemu-xhci", "-device", "usb-kbd"]
+            code, vars_ = self._pad("QEMU_EFI.fd", "QEMU_EFI-pflash.raw"), self._pad("QEMU_VARS.fd", "QEMU_VARS-pflash.raw")
+        cfg = QemuConfig(qemu=find_qemu(self.arch), code_fd=code, vars_fd=vars_, workdir=self.out, machine=machine,
+                         cpu=cpu, memory=mem, esp_dir=self.esp, extra=extra, fresh_vars=self.fresh)
         self.fresh = False      # later starts keep the variable store
         self.q = Qemu(cfg).start()
         return self
@@ -79,6 +91,8 @@ class Machine:
         self.q.clear()
 
     def log_lines(self, pattern="SETUPTEST"):
+        if self.arch == "AARCH64" and self.q is not None:
+            self.q._pump()          # serial is the debug log: keep reading it
         if not self.debug_log.exists():
             return []
         data = self.debug_log.read_text(encoding="utf-8", errors="replace")

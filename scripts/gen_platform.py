@@ -18,7 +18,8 @@ import sys
 PLATFORMS = {
     # name: (dsc, fdf, arch, components section)
     "ovmf-x64": ("OvmfPkg/OvmfPkgX64.dsc", "OvmfPkg/OvmfPkgX64.fdf", "X64"),
-    "ovmf-ia32": ("OvmfPkg/OvmfPkgIa32.dsc", "OvmfPkg/OvmfPkgIa32.fdf", "IA32"),
+    # Upstream no longer ships a pure IA32 OVMF; IA32 PEI + X64 DXE remains.
+    "ovmf-ia32x64": ("OvmfPkg/OvmfPkgIa32X64.dsc", "OvmfPkg/OvmfPkgIa32X64.fdf", "X64"),
     "armvirt-aarch64": ("ArmVirtPkg/ArmVirtQemu.dsc", "ArmVirtPkg/ArmVirtQemu.fdf", "AARCH64"),
 }
 
@@ -68,24 +69,35 @@ def resolve(edk2, extra_roots, rel):
     raise FileNotFoundError(rel)
 
 
-def process_includes(text, edk2, roots, out_dir, pkg, handler, seen):
-    """Copy-and-transform !include'd files that mention removed modules."""
+def process_includes(text, edk2, roots, out_dir, pkg, handler, seen, base_dir=""):
+    """Rewrite !include paths so they work from the generated location
+    (package-relative), and copy-and-transform included files that mention
+    removed modules. base_dir is the package-relative directory of the file
+    being processed (includes may be relative to it)."""
     def repl(m):
         rel = m.group(2).strip()
-        try:
-            src = resolve(edk2, roots, rel)
-        except FileNotFoundError:
+        if "$(" in rel:
+            return m.group(0)
+        resolved = None
+        for cand in ([base_dir + "/" + rel] if base_dir else []) + [rel]:
+            try:
+                src = resolve(edk2, roots, cand)
+                resolved = cand
+                break
+            except FileNotFoundError:
+                continue
+        if resolved is None:
             return m.group(0)
         body = open(src, encoding="utf-8", errors="replace").read()
-        if not any(r in body for r in REMOVE) or rel in seen:
-            return m.group(0)
-        seen.add(rel)
-        body = process_includes(body, edk2, roots, out_dir, pkg, handler, seen)
-        body = handler(body, include=True)
-        new_rel = pkg + "/Inc/" + rel.replace("/", "_")
-        os.makedirs(os.path.join(out_dir, pkg, "Inc"), exist_ok=True)
-        open(os.path.join(out_dir, new_rel), "w", encoding="utf-8", newline="\n").write(body)
-        return m.group(1) + new_rel
+        if not any(r in body for r in REMOVE):
+            return m.group(1) + resolved
+        if resolved not in seen:
+            seen.add(resolved)
+            body = process_includes(body, edk2, roots, out_dir, pkg, handler, seen, os.path.dirname(resolved))
+            body = handler(body, include=True)
+            os.makedirs(os.path.join(out_dir, pkg, "Inc"), exist_ok=True)
+            open(os.path.join(out_dir, pkg, "Inc", resolved.replace("/", "_")), "w", encoding="utf-8", newline="\n").write(body)
+        return m.group(1) + pkg + "/Inc/" + resolved.replace("/", "_")
     return re.sub(r"^(\s*!include\s+)(\S+)", repl, text, flags=re.M)
 
 
@@ -124,7 +136,7 @@ def main():
 
     # ---- DSC
     dsc = open(os.path.join(a.edk2, dsc_rel), encoding="utf-8", errors="replace").read()
-    dsc = process_includes(dsc, a.edk2, roots, a.out, pkg, dsc_handler, seen)
+    dsc = process_includes(dsc, a.edk2, roots, a.out, pkg, dsc_handler, seen, os.path.dirname(dsc_rel))
     dsc = dsc_handler(dsc)
     dsc = re.sub(r"(PLATFORM_NAME\s*=\s*)\S+", r"\g<1>" + name, dsc, count=1)
     dsc = re.sub(r"(OUTPUT_DIRECTORY\s*=\s*)\S+", r"\g<1>Build/" + name, dsc, count=1)
@@ -167,7 +179,7 @@ def main():
 
     # ---- FDF
     fdf = open(os.path.join(a.edk2, fdf_rel), encoding="utf-8", errors="replace").read()
-    fdf = process_includes(fdf, a.edk2, roots, a.out, pkg, fdf_handler, seen)
+    fdf = process_includes(fdf, a.edk2, roots, a.out, pkg, fdf_handler, seen, os.path.dirname(fdf_rel))
     fdf = fdf_handler(fdf)
     infs = ["INF  SetupPkg/FormBrowserDxe/FormBrowserDxe.inf",
             "INF  FILE_GUID = %s %s" % (SETUP_APP_FILE_GUID, setup_inf),
@@ -182,10 +194,12 @@ def main():
 
     # Insert into the FV that held HiiDatabase (the DXE FV), right after it.
     def insert_into(text):
-        m = re.search(r"^INF\s+MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseDxe.inf\s*$", text, flags=re.M)
+        m = re.search(r"^(\s*)INF\s+MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseDxe.inf\s*$", text, flags=re.M)
         if not m:
             return None
-        return text[:m.end()] + "\n" + block + text[m.end():]
+        indent = m.group(1)
+        blk = "\n".join(indent + ln if ln.startswith("INF") else ln for ln in block.splitlines())
+        return text[:m.end()] + "\n" + blk + "\n" + text[m.end():]
 
     new = insert_into(fdf)
     if new is None:
