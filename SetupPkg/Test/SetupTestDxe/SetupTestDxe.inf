@@ -1,0 +1,50 @@
+## @file
+#  HII test driver for the Form Browser acceptance tests (not for products).
+#
+#  Copyright (c) 2026, edk2-setup contributors.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010017
+  BASE_NAME      = SetupTestDxe
+  FILE_GUID      = d4e8b2a7-61c9-4f03-8a5e-27b1f09c3d68
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 1.0
+  ENTRY_POINT    = SetupTestDxeEntry
+
+[Sources]
+  SetupTestDxe.c
+  SetupTestData.h
+  SetupTestVfr.vfr
+  SetupTestStrings.uni
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  SetupPkg/SetupPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  UefiLib
+  BaseLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  PrintLib
+  HiiLib
+  DebugLib
+  DevicePathLib
+
+[Guids]
+  gEfiIfrTianoGuid
+  gEfiGlobalVariableGuid
+
+[Protocols]
+  gEfiHiiConfigAccessProtocolGuid
+  gEfiHiiConfigRoutingProtocolGuid
+  gEfiDevicePathProtocolGuid
+
+[Depex]
+  gEfiHiiDatabaseProtocolGuid AND gEfiHiiConfigRoutingProtocolGuid AND gEfiVariableArchProtocolGuid AND gEfiVariableWriteArchProtocolGuid

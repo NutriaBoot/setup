@@ -1,0 +1,153 @@
+///** @file
+//  Test formset for the Form Browser acceptance tests (M3, M8).
+//
+//  Copyright (c) 2026, edk2-setup contributors.
+//  SPDX-License-Identifier: BSD-2-Clause-Patent
+//**/
+
+#include <Uefi/UefiMultiPhase.h>
+#include <Guid/HiiPlatformSetupFormset.h>
+#include "SetupTestData.h"
+
+formset
+  guid      = SETUP_TEST_FORMSET_GUID,
+  title     = STRING_TOKEN(STR_TITLE),
+  help      = STRING_TOKEN(STR_EMPTY),
+  classguid = EFI_HII_PLATFORM_SETUP_FORMSET_GUID,
+
+  efivarstore SETUP_TEST_DATA,
+    attribute = EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_NON_VOLATILE,
+    name      = SetupTestData,
+    guid      = SETUP_TEST_FORMSET_GUID;
+
+  varstore SETUP_TEST_BUF,
+    varid = VARSTORE_BUF,
+    name  = SetupTestBuf,
+    guid  = SETUP_TEST_FORMSET_GUID;
+
+  namevaluevarstore SetupTestNv,
+    varid = VARSTORE_NV,
+    name  = STRING_TOKEN(STR_NV_NAME_A),
+    guid  = SETUP_TEST_FORMSET_GUID;
+
+  defaultstore MyStandard, prompt = STRING_TOKEN(STR_EMPTY), attribute = 0x0000;
+
+  form formid = FORM_BASIC,
+    title = STRING_TOKEN(STR_BASIC);
+
+    checkbox varid = SetupTestData.Check,
+      prompt = STRING_TOKEN(STR_CHECK), help = STRING_TOKEN(STR_CHECK_HELP),
+      flags  = CHECKBOX_DEFAULT,
+    endcheckbox;
+
+    oneof varid = SetupTestData.Choice,
+      prompt = STRING_TOKEN(STR_CHOICE), help = STRING_TOKEN(STR_EMPTY),
+      option text = STRING_TOKEN(STR_ALPHA), value = 1, flags = DEFAULT;
+      option text = STRING_TOKEN(STR_BETA),  value = 2, flags = 0;
+      option text = STRING_TOKEN(STR_GAMMA), value = 3, flags = 0;
+    endoneof;
+
+    numeric varid = SetupTestData.Num,
+      prompt  = STRING_TOKEN(STR_NUM), help = STRING_TOKEN(STR_NUM_HELP),
+      minimum = 0, maximum = 1000, step = 10, default = 100,
+      inconsistentif prompt = STRING_TOKEN(STR_NUM_500),
+        ideqval SetupTestData.Num == 500
+      endif;
+      warningif prompt = STRING_TOKEN(STR_NUM_900), timeout = 0,
+        ideqval SetupTestData.Num == 900
+      endif;
+      nosubmitif prompt = STRING_TOKEN(STR_NUM_990),
+        ideqval SetupTestData.Num == 990
+      endif;
+    endnumeric;
+
+    string varid = SetupTestData.Str,
+      prompt  = STRING_TOKEN(STR_STR), help = STRING_TOKEN(STR_EMPTY),
+      minsize = 2, maxsize = 15,
+    endstring;
+
+    orderedlist varid = SetupTestData.Order,
+      prompt = STRING_TOKEN(STR_ORDER), help = STRING_TOKEN(STR_EMPTY),
+      maxcontainers = 4,
+      option text = STRING_TOKEN(STR_O1), value = 1, flags = 0;
+      option text = STRING_TOKEN(STR_O2), value = 2, flags = 0;
+      option text = STRING_TOKEN(STR_O3), value = 3, flags = 0;
+      option text = STRING_TOKEN(STR_O4), value = 4, flags = 0;
+    endlist;
+
+    date varid = SetupTestData.Date,
+      prompt = STRING_TOKEN(STR_DATE), help = STRING_TOKEN(STR_EMPTY),
+      flags = STORAGE_NORMAL,
+      default = 2020/1/2,
+    enddate;
+
+    time varid = SetupTestData.Time,
+      prompt = STRING_TOKEN(STR_TIME), help = STRING_TOKEN(STR_EMPTY),
+      flags = STORAGE_NORMAL,
+      default = 1:2:3,
+    endtime;
+
+    suppressif ideqval SetupTestData.Check == 0;
+      numeric varid = SetupTestData.Dep,
+        prompt = STRING_TOKEN(STR_DEP), help = STRING_TOKEN(STR_EMPTY),
+        minimum = 0, maximum = 9, step = 1, default = 7,
+      endnumeric;
+    endif;
+
+    grayoutif ideqval SetupTestData.Choice == 3;
+      checkbox varid = SetupTestData.Locked,
+        prompt = STRING_TOKEN(STR_LOCKED), help = STRING_TOKEN(STR_EMPTY),
+      endcheckbox;
+    endif;
+
+    goto FORM_CALLBACK,
+      prompt = STRING_TOKEN(STR_GOTO_CB), help = STRING_TOKEN(STR_EMPTY);
+  endform;
+
+  form formid = FORM_CALLBACK,
+    title = STRING_TOKEN(STR_CALLBACK);
+
+    numeric varid = SetupTestBuf.BufVal,
+      questionid = QID_BUFVAL,
+      prompt  = STRING_TOKEN(STR_BUFVAL), help = STRING_TOKEN(STR_BUFVAL_HELP),
+      minimum = 0, maximum = 99, step = 1, default = 5,
+    endnumeric;
+
+    numeric varid = SetupTestNv[0],
+      questionid = QID_NVA,
+      prompt  = STRING_TOKEN(STR_NVA), help = STRING_TOKEN(STR_EMPTY),
+      flags   = NUMERIC_SIZE_1,
+      minimum = 0, maximum = 255, step = 1, default = 9,
+    endnumeric;
+
+    checkbox varid = SetupTestData.Reject,
+      questionid = QID_REJECT,
+      prompt = STRING_TOKEN(STR_REJECT), help = STRING_TOKEN(STR_REJECT_HELP),
+      flags  = INTERACTIVE,
+    endcheckbox;
+
+    password varid = SetupTestData.Pw,
+      questionid = QID_PASSWORD,
+      prompt  = STRING_TOKEN(STR_PASSWORD), help = STRING_TOKEN(STR_EMPTY),
+      flags   = INTERACTIVE,
+      minsize = 2, maxsize = 15,
+    endpassword;
+
+    grayoutif match (stringref(STRING_TOKEN(STR_ALPHA)), stringref(STRING_TOKEN(STR_BETA)));
+      numeric varid = SetupTestData.Dep,
+        prompt = STRING_TOKEN(STR_UNSUP), help = STRING_TOKEN(STR_EMPTY),
+        minimum = 0, maximum = 9, step = 1,
+      endnumeric;
+    endif;
+
+    text
+      help   = STRING_TOKEN(STR_EMPTY),
+      text   = STRING_TOKEN(STR_UPDATE),
+      flags  = INTERACTIVE,
+      key    = QID_UPDATE;
+
+    label LABEL_DYN_START;
+    label LABEL_DYN_END;
+  endform;
+
+endformset;

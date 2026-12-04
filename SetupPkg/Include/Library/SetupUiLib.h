@@ -115,6 +115,11 @@ VOID EFIAPI SetupUiClose (IN SUI_CONTEXT *Ctx);
   after that many milliseconds without input.
 **/
 EFI_STATUS EFIAPI SetupUiShowPage (IN SUI_CONTEXT *Ctx, IN SUI_PAGE *Page, IN UINTN RefreshMs, OUT SUI_ACTION *Action);
+/**
+  The screen may have been changed behind the UI's back (a driver callback
+  printed directly to the console): repaint everything at the next show.
+**/
+VOID EFIAPI SetupUiInvalidate (IN SUI_CONTEXT *Ctx);
 /** Message box. Returns 0 = OK/Yes, 1 = No, 2 = Cancel. */
 UINTN EFIAPI SetupUiMessage (IN SUI_CONTEXT *Ctx, IN CONST CHAR16 *Title, IN CONST CHAR16 *Text, IN SUI_MSG_KIND Kind);
 /** Ask for a password (masked). Returns FALSE on cancel. *Out is caller-freed and must be zeroed. */

@@ -147,6 +147,13 @@ FbCallback (
   }
 
   Status = FormSet->ConfigAccess->Callback (FormSet->ConfigAccess, Action, St->QuestionId, Value->Type, Pv, Request);
+  // Drivers may draw on the console during callbacks.
+  if ((gFbSession != NULL) && (gFbSession->Ui != NULL) &&
+      ((Action == EFI_BROWSER_ACTION_CHANGING) || (Action == EFI_BROWSER_ACTION_CHANGED) ||
+       (Action == EFI_BROWSER_ACTION_FORM_OPEN) || (Action == EFI_BROWSER_ACTION_RETRIEVE)))
+  {
+    SetupUiInvalidate (gFbSession->Ui);
+  }
   if (!EFI_ERROR (Status)) {
     if (Value->Type == EFI_IFR_TYPE_STRING) {
       if ((Tv.string != 0) && (Tv.string != NewId || Action == EFI_BROWSER_ACTION_RETRIEVE)) {

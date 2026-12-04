@@ -83,6 +83,24 @@ FindNameValue (
   return NULL;
 }
 
+/**
+  Routing returns <MultiConfigAltResp>: the current values followed by
+  "&GUID=...&ALTCFG=..." sections with defaults. Keep only the first part.
+**/
+STATIC
+VOID
+CutAltCfg (
+  IN OUT CHAR16  *Resp
+  )
+{
+  CHAR16  *Alt;
+
+  Alt = StrStr (Resp + 1, L"&GUID=");
+  if (Alt != NULL) {
+    *Alt = 0;
+  }
+}
+
 EFI_STATUS
 FbLoadStorage (
   IN FB_FORMSET  *FormSet,
@@ -117,10 +135,18 @@ FbLoadStorage (
         Status = FormSet->ConfigAccess->ExtractConfig (FormSet->ConfigAccess, Request, &Progress, &Results);
       }
 
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "FormBrowser: ExtractConfig %r: %s\n", Status, Request));
+      }
       FreePool (Request);
       if (!EFI_ERROR (Status) && (Results != NULL)) {
+        CutAltCfg (Results);
         Len    = S->Size;
         Status = gFbConfigRouting->ConfigToBlock (gFbConfigRouting, Results, S->Edit, &Len, &Progress);
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_ERROR, "FormBrowser: ConfigToBlock %r (size %d) at: %.60s\n", Status, S->Size, Progress));
+        }
+
         FreePool (Results);
       } else if (S->Type == FbStorageEfiBuffer) {
         // Fall back to the variable itself.
@@ -163,6 +189,7 @@ FbLoadStorage (
 
       FreePool (Request);
       if (!EFI_ERROR (Status) && (Results != NULL)) {
+        CutAltCfg (Results);
         N = 0;
         for (I = 0; I < S->NvCount; I++) {
           S->Nv[I].Value = FindNameValue (Results, S->Nv[I].Name);

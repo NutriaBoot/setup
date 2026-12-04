@@ -31,6 +31,7 @@ REMOVE = [
 
 SETUP_APP_FILE_GUID = "462CAA21-7614-4503-836E-8AB6F4662331"
 BOOT_MENU_APP_GUID = "9f2a61c4-d83b-4e05-a7c6-1b48e0f3d27a"
+SETUP_TEST_FORMSET_GUID = "3c1f9e27-8d45-4b06-a972-5e0dc3186fb4"
 
 
 def guid_bytes(g):
@@ -143,6 +144,8 @@ def main():
         # Button BIT0 (e.g. volume down) -> Boot Menu, BIT1 (volume up) -> Setup,
         # touch on the boot screen -> Boot Menu (tablet builds).
         tail.append("  gSetupPkgTokenSpaceGuid.PcdBootTriggerMap|{ 0x01,0,0,0, 0x02,0,0,0, 0x02,0,0,0, 0x01,0,0,0, 0x00,0,0,0x80, 0x02,0,0,0 }")
+        # The test formset becomes an extra top-level tab (PcdSetupFormSetOrder).
+        tail.append("  gSetupPkgTokenSpaceGuid.PcdSetupFormSetOrder|" + guid_bytes(SETUP_TEST_FORMSET_GUID))
         if a.ui == "GUI":
             tail.append("  gSetupPkgTokenSpaceGuid.PcdBootTriggerTouchWindowMs|3000")
     tail.append("\n[Components.%s]" % arch)
@@ -154,6 +157,7 @@ def main():
         tail.append("  VirtualKeyboardPkg/VirtualKeyboardDxe/VirtualKeyboardDxe.inf")
     if a.test:
         tail.append("  MdeModulePkg/Universal/DriverSampleDxe/DriverSampleDxe.inf")
+        tail.append("  SetupPkg/Test/SetupTestDxe/SetupTestDxe.inf")
     dsc = dsc.rstrip() + "\n" + "\n".join(tail) + "\n"
     open(os.path.join(out_pkg, name + ".dsc"), "w", encoding="utf-8", newline="\n").write(dsc)
 
@@ -169,6 +173,7 @@ def main():
         infs.append("INF  VirtualKeyboardPkg/VirtualKeyboardDxe/VirtualKeyboardDxe.inf")
     if a.test:
         infs.append("INF  MdeModulePkg/Universal/DriverSampleDxe/DriverSampleDxe.inf")
+        infs.append("INF  SetupPkg/Test/SetupTestDxe/SetupTestDxe.inf")
     block = "\n# SetupPkg integration (generated)\n" + "\n".join(infs) + "\n"
 
     # Insert into the FV that held HiiDatabase (the DXE FV), right after it.

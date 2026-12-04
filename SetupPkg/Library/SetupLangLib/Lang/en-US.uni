@@ -54,3 +54,4 @@
 #string STR_INCONSISTENT_TITLE #language en-US "Invalid Value"
 #string STR_INFO_TITLE         #language en-US "Information"
 #string STR_LOAD_FAILED        #language en-US "Settings could not be read; this item is read-only."
+#string STR_BOOT_MENU_KEYS     #language en-US "↑↓:Select  Enter:Boot  ESC:Continue Boot"

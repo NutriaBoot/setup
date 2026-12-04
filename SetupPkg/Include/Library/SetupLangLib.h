@@ -66,6 +66,7 @@ typedef enum {
   SetupStrInconsistentTitle,
   SetupStrInfoTitle,
   SetupStrLoadFailed,
+  SetupStrBootMenuKeys,
   SetupStrMax
 } SETUP_STR_ID;
 

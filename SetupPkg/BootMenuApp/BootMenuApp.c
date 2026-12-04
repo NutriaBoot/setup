@@ -114,7 +114,7 @@ BootMenuAppMain (
       break;
     }
 
-    Chosen = SetupUiMenu (Ui, SetupStr (SetupStrBootMenuTitle), Count, Items, Help, NULL, &Sel);
+    Chosen = SetupUiMenu (Ui, SetupStr (SetupStrBootMenuTitle), Count, Items, Help, SetupStr (SetupStrBootMenuKeys), &Sel);
     SetupUiClose (Ui);
     if (!Chosen) {
       break;      // Esc: continue the normal boot

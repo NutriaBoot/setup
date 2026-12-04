@@ -451,6 +451,17 @@ SetupUiShowPage (
   return EFI_SUCCESS;
 }
 
+VOID
+EFIAPI
+SetupUiInvalidate (
+  IN SUI_CONTEXT  *C
+  )
+{
+  if (C != NULL) {
+    TuiInvalidate (&C->Screen);
+  }
+}
+
 UINTN
 EFIAPI
 SetupUiMessage (
@@ -541,8 +552,11 @@ SetupUiMenu (
   Root   = TuiContainerNew (TuiDirColumn, 0);
   TuiSetHandler (Root, OnMenu, &M);
   TuiAppend (Root, TuiLabelNew (Title, TuiRoleTitle));
+  Pad        = TuiLabelNew (L"", TuiRoleNormal);
+  Pad->PrefH = TUI_SIZE_FILL;
+  TuiAppend (Root, Pad);
   Mid        = TuiContainerNew (TuiDirRow, 0);
-  Mid->PrefH = TUI_SIZE_FILL;
+  Mid->PrefH = (INT32)MIN (Count + 2, (UINTN)MAX (C->Screen.Rows - 8, 3));
   TuiAppend (Root, Mid);
   Pad        = TuiLabelNew (L"", TuiRoleNormal);
   Pad->PrefW = TUI_SIZE_FILL;
@@ -556,6 +570,9 @@ SetupUiMenu (
   Pad        = TuiLabelNew (L"", TuiRoleNormal);
   Pad->PrefW = TUI_SIZE_FILL;
   TuiAppend (Mid, Pad);
+  Pad        = TuiLabelNew (L"", TuiRoleNormal);
+  Pad->PrefH = TUI_SIZE_FILL;
+  TuiAppend (Root, Pad);
   M.HelpView        = TuiTextViewNew (TuiRolePanel);
   M.HelpView->PrefH = 3;
   TuiAppend (Root, M.HelpView);
