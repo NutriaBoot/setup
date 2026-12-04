@@ -521,6 +521,10 @@ BuildItem (
   It->Help     = Str (FormSet, St->Help);
   It->ReadOnly = Vis->ReadOnly;
   It->Error    = Vis->Error;
+  if (It->Error) {
+    // Say why the item is marked and locked (its own help would not).
+    It->Help = SetupStr (SetupStrCondError);
+  }
 
   if (St->Unsupported) {
     It->Kind  = SuiItemUnsupported;

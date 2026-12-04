@@ -55,3 +55,4 @@
 #string STR_INFO_TITLE         #language ja-JP "情報"
 #string STR_LOAD_FAILED        #language ja-JP "設定を読み込めませんでした。この項目は読み取り専用です。"
 #string STR_BOOT_MENU_KEYS     #language ja-JP "↑↓:選択  Enter:起動  ESC:通常起動へ"
+#string STR_COND_ERROR         #language ja-JP "ロック中：この項目の条件を評価できないため、変更できません。"

@@ -75,7 +75,7 @@ try:
     # Nested form: in, then back with the header's back button.
     t.tap("Callback Tests")
     t.wait_for("Test Password")
-    t.tap("‹", exact=True)
+    t.tap("←", exact=True)
     t.wait_for("Test Checkbox")
     time.sleep(0.8)
     expect(t.layout(newer=False).find("Test Password") is None, "back button returns from the nested form")

@@ -119,6 +119,8 @@ try:
     focus_to("Callback Tests")
     press("ret")
     t.wait_for("Test Password", timeout=15)
+    focus_to("Undefined Condition")             # marked item: help says why
+    time.sleep(0.5)
     m.q.screenshot(out / "shots" / "03b-subform.png")
     press("esc")
     t.wait_for("Test Checkbox", timeout=15)

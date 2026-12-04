@@ -39,7 +39,7 @@ typedef struct {
   CONST CHAR16     *Help;
   CONST CHAR16     *Value;       ///< Text: second column; others: optional display override
   BOOLEAN          ReadOnly;     ///< grayoutif / read-only flag: show, cannot change
-  BOOLEAN          Error;        ///< value failed validation
+  BOOLEAN          Error;        ///< a condition could not be evaluated: marked, locked
   // Values
   BOOLEAN          Bool;
   UINTN            OptCount;

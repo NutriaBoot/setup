@@ -513,9 +513,9 @@ SetupUiShowPage (
   Header->PrefH = 96;
   GuiAppend (Header, GuiSpacerNew (12, 0));
   if (Page->CanGoBack) {
-    W        = GuiButtonNew (L"\x2039", GuiButtonFlat);
-    W->PrefW = 56;
-    W->PrefH = 56;
+    W        = GuiButtonNew (L"\x2190", GuiButtonBack);    // drawn as a round arrow button
+    W->PrefW = 64;
+    W->PrefH = 64;
     W->Tag   = TAG_BACK;
     GuiAppend (Header, W);
   } else {
