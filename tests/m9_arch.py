@@ -24,7 +24,7 @@ try:
     m.keys("spc", "down", "equal", "down", "equal", "equal")
     m.clear()
     m.keys("f10")
-    expect(m.screen_has("Save configuration changes and exit?"), "AArch64: save prompt")
+    expect(m.screen_has("Save all changes and leave Setup?"), "AArch64: save prompt")
     m.keys("ret")
     m.reset()
     v = boot_values(m.wait_log("SETUPTEST boot ", 2, timeout=180)[1])

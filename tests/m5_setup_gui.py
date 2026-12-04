@@ -80,9 +80,9 @@ try:
     time.sleep(0.8)
     expect(t.layout(newer=False).find("Test Password") is None, "back button returns from the nested form")
     t.tap("Exit", exact=True)
-    t.wait_for("Yes")
+    t.wait_for("Save and exit")
     m.q.screenshot(out / "shots" / "04-save-prompt.png")
-    t.tap("Yes", exact=True)                  # save changes before exit
+    t.tap("Save and exit", exact=True)                  # save changes before exit
     # leaving Setup returns to the Boot Menu (launched from there): continue boot
     t.wait_for("Enter Setup", timeout=20)
     t.tap("Exit", exact=True)

@@ -44,7 +44,7 @@ try:
     m.shot("edited")
     m.clear()
     m.keys("f10")
-    expect(m.screen_has("Save configuration changes and exit?"), "F10 asks to save")
+    expect(m.screen_has("Save all changes and leave Setup?"), "F10 asks to save")
     m.keys("ret")                       # Yes
     expect(m.screen_has("Shell>", timeout=30), "boot continues after Save & Exit")
 
@@ -69,7 +69,7 @@ try:
     m.keys("down", "down", "equal")     # Number 250 -> 260
     m.clear()
     m.keys("esc")
-    expect(m.screen_has("Save changes before exit?"), "Esc warns about unsaved changes")
+    expect(m.screen_has("You have unsaved changes."), "Esc warns about unsaved changes")
     m.keys("n")                         # No -> discard and exit
     expect(m.screen_has("Shell>", timeout=30), "boot continues after discard")
     m.reset()

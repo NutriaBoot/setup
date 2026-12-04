@@ -492,6 +492,37 @@ SetupUiMessage (
   return TuiMessageBox (&C->Screen, Title, Text, (Kind == SuiMsgOk) ? TuiMsgOk : (Kind == SuiMsgYesNo) ? TuiMsgYesNo : TuiMsgYesNoCancel);
 }
 
+UINTN
+EFIAPI
+SetupUiMessageEx (
+  IN SUI_CONTEXT   *C,
+  IN CONST CHAR16  *Title,
+  IN CONST CHAR16  *Text,
+  IN SUI_MSG_KIND  Kind,
+  IN CONST CHAR16  *YesLabel OPTIONAL,
+  IN CONST CHAR16  *NoLabel OPTIONAL
+  )
+{
+  CONST CHAR16  *Yes;
+  CONST CHAR16  *No;
+  UINTN         R;
+
+  Yes = C->Screen.Str.Yes;
+  No  = C->Screen.Str.No;
+  if (YesLabel != NULL) {
+    C->Screen.Str.Yes = YesLabel;
+  }
+
+  if (NoLabel != NULL) {
+    C->Screen.Str.No = NoLabel;
+  }
+
+  R                 = SetupUiMessage (C, Title, Text, Kind);
+  C->Screen.Str.Yes = Yes;
+  C->Screen.Str.No  = No;
+  return R;
+}
+
 BOOLEAN
 EFIAPI
 SetupUiPassword (

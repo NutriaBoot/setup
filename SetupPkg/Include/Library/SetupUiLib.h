@@ -122,6 +122,11 @@ EFI_STATUS EFIAPI SetupUiShowPage (IN SUI_CONTEXT *Ctx, IN SUI_PAGE *Page, IN UI
 VOID EFIAPI SetupUiInvalidate (IN SUI_CONTEXT *Ctx);
 /** Message box. Returns 0 = OK/Yes, 1 = No, 2 = Cancel. */
 UINTN EFIAPI SetupUiMessage (IN SUI_CONTEXT *Ctx, IN CONST CHAR16 *Title, IN CONST CHAR16 *Text, IN SUI_MSG_KIND Kind);
+/**
+  Message box whose Yes / No buttons name their action ("Save and exit").
+  NULL keeps the default label. Returns as SetupUiMessage.
+**/
+UINTN EFIAPI SetupUiMessageEx (IN SUI_CONTEXT *Ctx, IN CONST CHAR16 *Title, IN CONST CHAR16 *Text, IN SUI_MSG_KIND Kind, IN CONST CHAR16 *YesLabel OPTIONAL, IN CONST CHAR16 *NoLabel OPTIONAL);
 /** Ask for a password (masked). Returns FALSE on cancel. *Out is caller-freed and must be zeroed. */
 BOOLEAN EFIAPI SetupUiPassword (IN SUI_CONTEXT *Ctx, IN CONST CHAR16 *Title, IN UINTN MinLen, IN UINTN MaxLen, OUT CHAR16 **Out);
 /**

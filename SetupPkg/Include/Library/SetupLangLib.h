@@ -68,6 +68,10 @@ typedef enum {
   SetupStrLoadFailed,
   SetupStrBootMenuKeys,
   SetupStrCondError,
+  SetupStrBtnSaveExit,
+  SetupStrBtnExitNoSave,
+  SetupStrBtnDiscardExit,
+  SetupStrBtnLoadDefaults,
   SetupStrMax
 } SETUP_STR_ID;
 

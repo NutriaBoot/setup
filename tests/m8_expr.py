@@ -43,7 +43,7 @@ try:
     m.keys("end", "equal", "equal")
     m.clear()
     m.keys("f10")
-    m.screen_has("Save configuration changes and exit?")
+    m.screen_has("Save all changes and leave Setup?")
     m.keys("ret")
     expect(m.screen_has("Shell>", timeout=30), "saved and left Setup")
     m.reset()

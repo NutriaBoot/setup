@@ -76,7 +76,7 @@ try:
     m.shot("boot-reordered")
     m.clear()
     m.keys("f10")
-    expect(m.screen_has("Save configuration changes and exit?"), "save prompt")
+    expect(m.screen_has("Save all changes and leave Setup?"), "save prompt")
     m.keys("ret")
     expect(m.screen_has("Shell>", timeout=40), "boot continues")
     m.reset()

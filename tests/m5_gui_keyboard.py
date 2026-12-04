@@ -131,12 +131,12 @@ try:
     # Exit in the sidebar (Tab), then the save prompt: arrows pick the button.
     focus_to("Exit", key="tab", exact=True)
     press("ret")
-    t.wait_for("Yes")
-    focus_to("No", key="left", exact=True)
-    focus_to("Yes", key="right", exact=True)
+    t.wait_for("Save and exit")
+    focus_to("Exit without saving", key="left", exact=True)
+    focus_to("Save and exit", key="right", exact=True)
     m.q.screenshot(out / "shots" / "04-save-prompt.png")
     press("ret")
-    print("  ok: Tab reaches Exit; arrows move between No / Yes")
+    print("  ok: Tab reaches Exit; arrows move between the exit choices")
 
     t.wait_for("Enter Setup", timeout=20)
     time.sleep(0.8)

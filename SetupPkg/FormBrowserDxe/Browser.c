@@ -1594,7 +1594,14 @@ ConfirmExit (
     return TRUE;
   }
 
-  R = SetupUiMessage (gFbSession->Ui, SetupStr (SetupStrExit), SetupStr (SetupStrExitUnsavedAsk), SuiMsgYesNoCancel);
+  R = SetupUiMessageEx (
+        gFbSession->Ui,
+        SetupStr (SetupStrExit),
+        SetupStr (SetupStrExitUnsavedAsk),
+        SuiMsgYesNoCancel,
+        SetupStr (SetupStrBtnSaveExit),
+        SetupStr (SetupStrBtnExitNoSave)
+        );
   if (R == 0) {
     return (BOOLEAN) !EFI_ERROR (SaveAll (TRUE));
   }
@@ -1806,7 +1813,7 @@ FbRunSession (
         DiscardAll ();
         break;
       case SuiActDefault:
-        if (SetupUiMessage (Session.Ui, SetupStr (SetupStrDefaultsTitle), SetupStr (SetupStrDefaultsAsk), SuiMsgYesNo) == 0) {
+        if (SetupUiMessageEx (Session.Ui, SetupStr (SetupStrDefaultsTitle), SetupStr (SetupStrDefaultsAsk), SuiMsgYesNo, SetupStr (SetupStrBtnLoadDefaults), SetupStr (SetupStrCancel)) == 0) {
           for (L = GetFirstNode (&Session.FormSets); !IsNull (&Session.FormSets, L); L = GetNextNode (&Session.FormSets, L)) {
             FbLoadDefaults (FB_FORMSET_FROM_LINK (L), EFI_HII_DEFAULT_CLASS_STANDARD);
           }
@@ -1814,7 +1821,7 @@ FbRunSession (
 
         break;
       case SuiActSaveExit:
-        if (SetupUiMessage (Session.Ui, SetupStr (SetupStrSaveExitTitle), SetupStr (SetupStrSaveExitAsk), SuiMsgYesNo) == 0) {
+        if (SetupUiMessageEx (Session.Ui, SetupStr (SetupStrSaveExitTitle), SetupStr (SetupStrSaveExitAsk), SuiMsgYesNo, SetupStr (SetupStrBtnSaveExit), SetupStr (SetupStrCancel)) == 0) {
           if (!EFI_ERROR (SaveAll (TRUE))) {
             Session.Exit = TRUE;
           }
@@ -1822,7 +1829,7 @@ FbRunSession (
 
         break;
       case SuiActDiscardExit:
-        if (SetupUiMessage (Session.Ui, SetupStr (SetupStrExit), SetupStr (SetupStrDiscardExitAsk), SuiMsgYesNo) == 0) {
+        if (SetupUiMessageEx (Session.Ui, SetupStr (SetupStrExit), SetupStr (SetupStrDiscardExitAsk), SuiMsgYesNo, SetupStr (SetupStrBtnDiscardExit), SetupStr (SetupStrCancel)) == 0) {
           DiscardAll ();
           Session.Exit = TRUE;
         }
