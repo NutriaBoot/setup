@@ -78,6 +78,7 @@ Upstream is pinned by the `edk2` submodule (edk2-stable202611).
 | `tests/m3_form_browser.py` | edit, validate, save, reboot, discard |
 | `tests/m4_boot_menu.py` | F12 menu, boot once (BootOrder unchanged), Setup round trip, BootOrder edit |
 | `edk2-gui/tests/m5_gui_sample.py`, `tests/m5_setup_gui.py` | GUI by touch only |
+| `tests/m5_gui_keyboard.py` | GUI by keyboard only, no pointer device (desktop): Boot Menu, Setup edits, save prompt |
 | `edk2-virtual-keyboard/tests/m6_vk.py` | on-screen keyboard in the UEFI Shell |
 | `tests/m7_tablet.py` | buttons / touch open Boot Menu and Setup; strings and passwords with the on-screen keyboard |
 | `tests/m8_hii.py` | HII compatibility (callbacks, password, dynamic forms, varstores, save failure, defaults, DriverSample) |

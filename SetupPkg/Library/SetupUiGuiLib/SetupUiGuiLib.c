@@ -568,11 +568,9 @@ SetupUiShowPage (
 
   S->Root  = Root;
   S->Focus = NULL;
-  if (Focus != NULL) {
-    GuiListSelect (S, List, &Focus->Base);
-  } else {
-    ((GUI_LIST *)List)->Sel = NULL;
-  }
+  // Keyboard focus starts in the content (first item when the engine names
+  // none); a page without items starts on the sidebar.
+  GuiListSelect (S, List, (Focus != NULL) ? &Focus->Base : NULL);
 
   GuiRun (S, RefreshMs);
 
