@@ -1,0 +1,39 @@
+## @file
+#  One-time boot menu. Point PcdBootManagerMenuFile at this FILE_GUID.
+#
+#  Copyright (c) 2026, edk2-setup contributors.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010017
+  BASE_NAME      = BootMenuApp
+  FILE_GUID      = 9f2a61c4-d83b-4e05-a7c6-1b48e0f3d27a
+  MODULE_TYPE    = UEFI_APPLICATION
+  VERSION_STRING = 1.0
+  ENTRY_POINT    = BootMenuAppMain
+
+[Sources]
+  BootMenuApp.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  SetupPkg/SetupPkg.dec
+
+[LibraryClasses]
+  UefiApplicationEntryPoint
+  UefiBootServicesTableLib
+  UefiLib
+  BaseLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  PrintLib
+  DevicePathLib
+  UefiBootManagerLib
+  SetupUiLib
+  SetupLangLib
+  DebugLib
+
+[Guids]
+  gSetupAppFileGuid

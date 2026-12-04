@@ -1,0 +1,61 @@
+## @file
+#  Independent HII Form Browser. Replaces SetupBrowserDxe + DisplayEngineDxe.
+#
+#  Copyright (c) 2026, edk2-setup contributors.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010017
+  BASE_NAME      = FormBrowserDxe
+  FILE_GUID      = 7c4e1d92-35f8-4a0b-b6e7-2d19c08f5a3e
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 1.0
+  ENTRY_POINT    = FormBrowserDxeEntry
+
+[Sources]
+  FormBrowser.h
+  FormBrowserDxe.c
+  IfrParse.c
+  Expression.c
+  Storage.c
+  Browser.c
+  Popup.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  SetupPkg/SetupPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  UefiLib
+  BaseLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  DebugLib
+  PrintLib
+  HiiLib
+  DevicePathLib
+  SetupUiLib
+  SetupLangLib
+
+[Guids]
+  gEdkiiIfrBitVarstoreGuid           ## SOMETIMES_CONSUMES
+  gSetupRootFormSetClassGuid         ## SOMETIMES_CONSUMES
+
+[Protocols]
+  gEfiFormBrowser2ProtocolGuid       ## PRODUCES
+  gEfiHiiPopupProtocolGuid           ## PRODUCES
+  gEdkiiFormBrowserExProtocolGuid    ## PRODUCES
+  gEdkiiFormBrowserEx2ProtocolGuid   ## PRODUCES
+  gEfiHiiDatabaseProtocolGuid        ## CONSUMES
+  gEfiHiiStringProtocolGuid          ## CONSUMES
+  gEfiHiiConfigRoutingProtocolGuid   ## CONSUMES
+  gEfiHiiConfigAccessProtocolGuid    ## SOMETIMES_CONSUMES
+  gEfiDevicePathProtocolGuid         ## SOMETIMES_CONSUMES
+
+[Depex]
+  gEfiHiiDatabaseProtocolGuid AND gEfiHiiConfigRoutingProtocolGuid

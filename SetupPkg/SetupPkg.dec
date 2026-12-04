@@ -1,0 +1,52 @@
+## @file
+#  SetupPkg - independent Form Browser, Setup front end, Boot Menu and boot
+#  triggers for upstream EDK II.
+#
+#  Copyright (c) 2026, edk2-setup contributors.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  DEC_SPECIFICATION = 0x00010005
+  PACKAGE_NAME      = SetupPkg
+  PACKAGE_GUID      = 3f2b8d61-9c4e-4a17-b0d5-6e81c2f9a743
+  PACKAGE_VERSION   = 0.1
+
+[Includes]
+  Include
+
+[LibraryClasses]
+  ##  @libraryclass  Rendering of Form Browser pages (TUI or GUI instance).
+  SetupUiLib|Include/Library/SetupUiLib.h
+  ##  @libraryclass  Localized strings of the Setup front end.
+  SetupLangLib|Include/Library/SetupLangLib.h
+  ##  @libraryclass  Platform buttons used as boot triggers.
+  BootTriggerPlatformLib|Include/Library/BootTriggerPlatformLib.h
+
+[Guids]
+  gSetupPkgTokenSpaceGuid = { 0x8e4a6c13, 0x2b7f, 0x4d90, { 0xa3, 0x5e, 0x1c, 0xf0, 0x7b, 0x92, 0x46, 0xd8 } }
+  ## Vendor device path node of the boot trigger input device.
+  gSetupPkgBootTriggerDeviceGuid = { 0x61d0f8a2, 0x4c3b, 0x4e57, { 0x8b, 0x1a, 0xd9, 0x2e, 0x60, 0x7c, 0xf3, 0x15 } }
+  ## Include/Guid/SetupPkgGuids.h
+  gSetupRootFormSetClassGuid = { 0x2a9e6c81, 0x5d04, 0x4f3b, { 0x8e, 0x77, 0xc1, 0x0b, 0x39, 0xd2, 0x6a, 0x5f } }
+  gSetupAppFormSetGuid       = { 0x0d3e5b72, 0x9a18, 0x4c61, { 0xb4, 0x2f, 0x7e, 0x95, 0x13, 0xa8, 0xc0, 0x46 } }
+  gSetupAppFileGuid          = { 0x462CAA21, 0x7614, 0x4503, { 0x83, 0x6E, 0x8A, 0xB6, 0xF4, 0x66, 0x23, 0x31 } }
+
+[PcdsFixedAtBuild, PcdsPatchableInModule]
+  ## Order of top-level Setup categories: an array of formset GUIDs. Formsets
+  #  listed come first, in this order; others follow in HII database order.
+  gSetupPkgTokenSpaceGuid.PcdSetupFormSetOrder|{0x0}|VOID*|0x00000001
+  ## Boot trigger map: array of BOOT_TRIGGER_ENTRY {UINT32 Source; UINT32 Action}.
+  #  Source: BIT0..BIT15 platform buttons, BIT31 touch on boot screen.
+  #  Action: 1 = OPEN_SETUP, 2 = OPEN_BOOT_MENU, 3 = CONTINUE_BOOT.
+  gSetupPkgTokenSpaceGuid.PcdBootTriggerMap|{0x0}|VOID*|0x00000002
+  ## Keys bound to the actions (EFI scan codes). F2 opens Setup, F12 the Boot Menu.
+  gSetupPkgTokenSpaceGuid.PcdBootTriggerSetupScanCode|0x000C|UINT16|0x00000003
+  gSetupPkgTokenSpaceGuid.PcdBootTriggerBootMenuScanCode|0x0016|UINT16|0x00000004
+  ## Register the Setup/Boot Menu keys as UEFI Key#### options.
+  gSetupPkgTokenSpaceGuid.PcdBootTriggerRegisterKeys|TRUE|BOOLEAN|0x00000005
+  ## Milliseconds the boot screen accepts a touch as a trigger (0 = disabled).
+  gSetupPkgTokenSpaceGuid.PcdBootTriggerTouchWindowMs|0|UINT32|0x00000006
+  ## Description of the Setup boot option. Use the platform's own description
+  #  (e.g. OVMF: L"EFI Firmware Setup") so the option is shared, not duplicated.
+  gSetupPkgTokenSpaceGuid.PcdSetupAppBootDescription|L"Setup"|VOID*|0x00000007

@@ -1,0 +1,81 @@
+///** @file
+//  Setup front end forms: Main / Advanced / Boot / Exit.
+//
+//  Copyright (c) 2026, edk2-setup contributors.
+//  SPDX-License-Identifier: BSD-2-Clause-Patent
+//**/
+
+#include "SetupAppData.h"
+
+formset
+  guid      = SETUP_APP_FORMSET_GUID,
+  title     = STRING_TOKEN(STR_FORMSET_TITLE),
+  help      = STRING_TOKEN(STR_EMPTY),
+  classguid = SETUP_ROOT_FORMSET_CLASS_GUID,
+
+  varstore SETUP_APP_CONFIG,
+    varid = VARSTORE_ID_CONFIG,
+    name  = SetupAppConfig,
+    guid  = SETUP_APP_FORMSET_GUID;
+
+  form formid = FORM_ROOT,
+    title = STRING_TOKEN(STR_FORMSET_TITLE);
+    goto FORM_MAIN,     prompt = STRING_TOKEN(STR_TAB_MAIN),     help = STRING_TOKEN(STR_EMPTY);
+    goto FORM_ADVANCED, prompt = STRING_TOKEN(STR_TAB_ADVANCED), help = STRING_TOKEN(STR_EMPTY);
+    goto FORM_BOOT,     prompt = STRING_TOKEN(STR_TAB_BOOT),     help = STRING_TOKEN(STR_EMPTY);
+    goto FORM_EXIT,     prompt = STRING_TOKEN(STR_TAB_EXIT),     help = STRING_TOKEN(STR_EMPTY);
+  endform;
+
+  form formid = FORM_MAIN,
+    title = STRING_TOKEN(STR_TAB_MAIN);
+    subtitle text = STRING_TOKEN(STR_SYSINFO);
+    text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_FW_VENDOR),  text = STRING_TOKEN(STR_FW_VENDOR_VAL);
+    text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_FW_VERSION), text = STRING_TOKEN(STR_FW_VERSION_VAL);
+    text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_UEFI_VER),   text = STRING_TOKEN(STR_UEFI_VER_VAL);
+    subtitle text = STRING_TOKEN(STR_EMPTY);
+    date
+      name    = Date,
+      prompt  = STRING_TOKEN(STR_DATE),
+      help    = STRING_TOKEN(STR_DATE_HELP),
+      flags   = STORAGE_TIME,
+    enddate;
+    time
+      name    = Time,
+      prompt  = STRING_TOKEN(STR_TIME),
+      help    = STRING_TOKEN(STR_TIME_HELP),
+      flags   = STORAGE_TIME,
+    endtime;
+  endform;
+
+  form formid = FORM_ADVANCED,
+    title = STRING_TOKEN(STR_TAB_ADVANCED);
+    label LABEL_ADV_START;
+    label LABEL_ADV_END;
+  endform;
+
+  form formid = FORM_BOOT,
+    title = STRING_TOKEN(STR_TAB_BOOT);
+    subtitle text = STRING_TOKEN(STR_BOOT_CONFIG);
+    numeric varid = SetupAppConfig.Timeout,
+      prompt  = STRING_TOKEN(STR_TIMEOUT),
+      help    = STRING_TOKEN(STR_TIMEOUT_HELP),
+      minimum = 0,
+      maximum = 65535,
+      step    = 1,
+      default = 0,
+    endnumeric;
+    label LABEL_BOOT_START;
+    label LABEL_BOOT_END;
+  endform;
+
+  form formid = FORM_EXIT,
+    title = STRING_TOKEN(STR_TAB_EXIT);
+    text help = STRING_TOKEN(STR_SAVE_EXIT_HELP),    text = STRING_TOKEN(STR_SAVE_EXIT),    flags = INTERACTIVE, key = KEY_SAVE_EXIT;
+    text help = STRING_TOKEN(STR_DISCARD_EXIT_HELP), text = STRING_TOKEN(STR_DISCARD_EXIT), flags = INTERACTIVE, key = KEY_DISCARD_EXIT;
+    subtitle text = STRING_TOKEN(STR_EMPTY);
+    text help = STRING_TOKEN(STR_SAVE_HELP),         text = STRING_TOKEN(STR_SAVE),         flags = INTERACTIVE, key = KEY_SAVE;
+    text help = STRING_TOKEN(STR_DISCARD_HELP),      text = STRING_TOKEN(STR_DISCARD),      flags = INTERACTIVE, key = KEY_DISCARD;
+    text help = STRING_TOKEN(STR_DEFAULTS_HELP),     text = STRING_TOKEN(STR_DEFAULTS),     flags = INTERACTIVE, key = KEY_DEFAULTS;
+  endform;
+
+endformset;

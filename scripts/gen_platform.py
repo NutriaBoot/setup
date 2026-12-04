@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Generate a platform DSC/FDF that integrates SetupPkg into an upstream
+EDK II platform without modifying upstream files.
+
+The upstream platform description is read, the reference Setup modules
+(SetupBrowserDxe, DisplayEngineDxe, UiApp, BootManagerMenuApp) are removed,
+the SetupPkg modules are added and the result is written under
+$WORKSPACE/Generated/<Pkg>/ (that directory is on PACKAGES_PATH).
+
+usage: gen_platform.py --edk2 <src> --out <Generated dir> --platform ovmf-x64|ovmf-ia32|armvirt-aarch64
+                       --ui TUI|GUI [--lang EN|EN_JA] [--test]
+"""
+import argparse
+import os
+import re
+import sys
+
+PLATFORMS = {
+    # name: (dsc, fdf, arch, components section)
+    "ovmf-x64": ("OvmfPkg/OvmfPkgX64.dsc", "OvmfPkg/OvmfPkgX64.fdf", "X64"),
+    "ovmf-ia32": ("OvmfPkg/OvmfPkgIa32.dsc", "OvmfPkg/OvmfPkgIa32.fdf", "IA32"),
+    "armvirt-aarch64": ("ArmVirtPkg/ArmVirtQemu.dsc", "ArmVirtPkg/ArmVirtQemu.fdf", "AARCH64"),
+}
+
+REMOVE = [
+    "MdeModulePkg/Universal/SetupBrowserDxe/SetupBrowserDxe.inf",
+    "MdeModulePkg/Universal/DisplayEngineDxe/DisplayEngineDxe.inf",
+    "MdeModulePkg/Application/UiApp/UiApp.inf",
+    "MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenuApp.inf",
+]
+
+SETUP_APP_FILE_GUID = "462CAA21-7614-4503-836E-8AB6F4662331"
+BOOT_MENU_APP_GUID = "9f2a61c4-d83b-4e05-a7c6-1b48e0f3d27a"
+
+
+def guid_bytes(g):
+    p = g.split("-")
+    d1, d2, d3 = int(p[0], 16), int(p[1], 16), int(p[2], 16)
+    rest = bytes.fromhex(p[3] + p[4])
+    b = d1.to_bytes(4, "little") + d2.to_bytes(2, "little") + d3.to_bytes(2, "little") + rest
+    return "{ " + ", ".join("0x%02x" % x for x in b) + " }"
+
+
+def strip_component(lines, inf):
+    """Remove a component line (and its { ... } block) from DSC lines."""
+    out, skip, depth = [], False, 0
+    for ln in lines:
+        s = ln.strip()
+        if not skip and s.startswith(inf):
+            if s.endswith("{"):
+                skip, depth = True, 1
+            continue
+        if skip:
+            depth += s.count("{") - s.count("}")
+            if depth <= 0:
+                skip = False
+            continue
+        out.append(ln)
+    return out
+
+
+def resolve(edk2, extra_roots, rel):
+    for root in [edk2] + extra_roots:
+        p = os.path.join(root, rel)
+        if os.path.exists(p):
+            return p
+    raise FileNotFoundError(rel)
+
+
+def process_includes(text, edk2, roots, out_dir, pkg, handler, seen):
+    """Copy-and-transform !include'd files that mention removed modules."""
+    def repl(m):
+        rel = m.group(2).strip()
+        try:
+            src = resolve(edk2, roots, rel)
+        except FileNotFoundError:
+            return m.group(0)
+        body = open(src, encoding="utf-8", errors="replace").read()
+        if not any(r in body for r in REMOVE) or rel in seen:
+            return m.group(0)
+        seen.add(rel)
+        body = process_includes(body, edk2, roots, out_dir, pkg, handler, seen)
+        body = handler(body, include=True)
+        new_rel = pkg + "/Inc/" + rel.replace("/", "_")
+        os.makedirs(os.path.join(out_dir, pkg, "Inc"), exist_ok=True)
+        open(os.path.join(out_dir, new_rel), "w", encoding="utf-8", newline="\n").write(body)
+        return m.group(1) + new_rel
+    return re.sub(r"^(\s*!include\s+)(\S+)", repl, text, flags=re.M)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--edk2", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--platform", required=True, choices=sorted(PLATFORMS))
+    ap.add_argument("--ui", default="TUI", choices=["TUI", "GUI"])
+    ap.add_argument("--lang", default="EN", choices=["EN", "EN_JA"])
+    ap.add_argument("--test", action="store_true", help="add DriverSampleDxe and QEMU trigger buttons")
+    ap.add_argument("--roots", default="", help="extra package roots (colon separated)")
+    a = ap.parse_args()
+
+    dsc_rel, fdf_rel, arch = PLATFORMS[a.platform]
+    roots = [r for r in a.roots.split(":") if r]
+    name = "Setup" + a.platform.replace("-", "_").title().replace("_", "") + a.ui
+    pkg = "SetupPlatform"
+    out_pkg = os.path.join(a.out, pkg)
+    os.makedirs(out_pkg, exist_ok=True)
+    seen = set()
+
+    setup_inf = "SetupPkg/SetupApp/SetupAppEnJa.inf" if a.lang == "EN_JA" else "SetupPkg/SetupApp/SetupApp.inf"
+
+    def dsc_handler(text, include=False):
+        lines = text.splitlines()
+        for inf in REMOVE:
+            lines = strip_component(lines, inf)
+        text = "\n".join(lines) + "\n"
+        text = re.sub(r"(PcdBootManagerMenuFile\s*\|\s*)\{[^}]*\}", r"\g<1>" + guid_bytes(BOOT_MENU_APP_GUID), text)
+        return text
+
+    def fdf_handler(text, include=False):
+        lines = [ln for ln in text.splitlines() if not any(ln.strip().startswith("INF") and r in ln for r in REMOVE)]
+        return "\n".join(lines) + "\n"
+
+    # ---- DSC
+    dsc = open(os.path.join(a.edk2, dsc_rel), encoding="utf-8", errors="replace").read()
+    dsc = process_includes(dsc, a.edk2, roots, a.out, pkg, dsc_handler, seen)
+    dsc = dsc_handler(dsc)
+    dsc = re.sub(r"(PLATFORM_NAME\s*=\s*)\S+", r"\g<1>" + name, dsc, count=1)
+    dsc = re.sub(r"(OUTPUT_DIRECTORY\s*=\s*)\S+", r"\g<1>Build/" + name, dsc, count=1)
+    dsc = re.sub(r"(FLASH_DEFINITION\s*=\s*)\S+", r"\g<1>" + pkg + "/" + name + ".fdf", dsc, count=1)
+    dsc = re.sub(r"(\[Defines\][^\n]*\n)", r"\1  DEFINE SETUP_UI   = %s\n  DEFINE SETUP_LANG = %s\n" % (a.ui, a.lang), dsc, count=1)
+
+    trigger_lib = ("SetupPkg/Library/BootTriggerPlatformLibQemu/BootTriggerPlatformLibQemu.inf" if a.test
+                   else "SetupPkg/Library/BootTriggerPlatformLibNull/BootTriggerPlatformLibNull.inf")
+    tail = []
+    tail.append("\n#\n# ---- SetupPkg integration (generated by edk2-setup/scripts/gen_platform.py)\n#")
+    tail.append("!include SetupPkg/SetupPkgLibs.dsc.inc")
+    if a.ui == "GUI":
+        tail.append("!include VirtualKeyboardPkg/VirtualKeyboardPkgLibs.dsc.inc")
+    tail.append("\n[PcdsFixedAtBuild]")
+    tail.append('  gSetupPkgTokenSpaceGuid.PcdSetupAppBootDescription|L"EFI Firmware Setup"')
+    if a.test:
+        # Button BIT0 (e.g. volume down) -> Boot Menu, BIT1 (volume up) -> Setup,
+        # touch on the boot screen -> Boot Menu (tablet builds).
+        tail.append("  gSetupPkgTokenSpaceGuid.PcdBootTriggerMap|{ 0x01,0,0,0, 0x02,0,0,0, 0x02,0,0,0, 0x01,0,0,0, 0x00,0,0,0x80, 0x02,0,0,0 }")
+        if a.ui == "GUI":
+            tail.append("  gSetupPkgTokenSpaceGuid.PcdBootTriggerTouchWindowMs|3000")
+    tail.append("\n[Components.%s]" % arch)
+    tail.append("  SetupPkg/FormBrowserDxe/FormBrowserDxe.inf")
+    tail.append("  %s {\n    <Defines>\n      FILE_GUID = %s\n  }" % (setup_inf, SETUP_APP_FILE_GUID))
+    tail.append("  SetupPkg/BootMenuApp/BootMenuApp.inf")
+    tail.append("  SetupPkg/BootTriggerDxe/BootTriggerDxe.inf {\n    <LibraryClasses>\n      BootTriggerPlatformLib|%s\n  }" % trigger_lib)
+    if a.ui == "GUI":
+        tail.append("  VirtualKeyboardPkg/VirtualKeyboardDxe/VirtualKeyboardDxe.inf")
+    if a.test:
+        tail.append("  MdeModulePkg/Universal/DriverSampleDxe/DriverSampleDxe.inf")
+    dsc = dsc.rstrip() + "\n" + "\n".join(tail) + "\n"
+    open(os.path.join(out_pkg, name + ".dsc"), "w", encoding="utf-8", newline="\n").write(dsc)
+
+    # ---- FDF
+    fdf = open(os.path.join(a.edk2, fdf_rel), encoding="utf-8", errors="replace").read()
+    fdf = process_includes(fdf, a.edk2, roots, a.out, pkg, fdf_handler, seen)
+    fdf = fdf_handler(fdf)
+    infs = ["INF  SetupPkg/FormBrowserDxe/FormBrowserDxe.inf",
+            "INF  FILE_GUID = %s %s" % (SETUP_APP_FILE_GUID, setup_inf),
+            "INF  SetupPkg/BootMenuApp/BootMenuApp.inf",
+            "INF  SetupPkg/BootTriggerDxe/BootTriggerDxe.inf"]
+    if a.ui == "GUI":
+        infs.append("INF  VirtualKeyboardPkg/VirtualKeyboardDxe/VirtualKeyboardDxe.inf")
+    if a.test:
+        infs.append("INF  MdeModulePkg/Universal/DriverSampleDxe/DriverSampleDxe.inf")
+    block = "\n# SetupPkg integration (generated)\n" + "\n".join(infs) + "\n"
+
+    # Insert into the FV that held HiiDatabase (the DXE FV), right after it.
+    def insert_into(text):
+        m = re.search(r"^INF\s+MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseDxe.inf\s*$", text, flags=re.M)
+        if not m:
+            return None
+        return text[:m.end()] + "\n" + block + text[m.end():]
+
+    new = insert_into(fdf)
+    if new is None:
+        # HiiDatabase may live in an included FV description.
+        for inc in sorted(os.listdir(os.path.join(out_pkg, "Inc")) if os.path.isdir(os.path.join(out_pkg, "Inc")) else []):
+            p = os.path.join(out_pkg, "Inc", inc)
+            t = open(p, encoding="utf-8").read()
+            n = insert_into(t)
+            if n is not None:
+                open(p, "w", encoding="utf-8", newline="\n").write(n)
+                new = fdf
+                break
+    if new is None:
+        sys.exit("gen_platform: cannot find the DXE FV (HiiDatabaseDxe) in %s" % fdf_rel)
+    open(os.path.join(out_pkg, name + ".fdf"), "w", encoding="utf-8", newline="\n").write(new)
+    print(pkg + "/" + name + ".dsc")
+
+
+if __name__ == "__main__":
+    main()

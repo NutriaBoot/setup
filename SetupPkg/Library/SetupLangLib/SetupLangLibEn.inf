@@ -1,0 +1,30 @@
+## @file
+#  SetupLangLib with English only.
+#
+#  Copyright (c) 2026, edk2-setup contributors.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010017
+  BASE_NAME      = SetupLangLib
+  FILE_GUID      = 1e7d4c90-5a2b-4f61-8d03-b9c6e2f15a74
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 1.0
+  LIBRARY_CLASS  = SetupLangLib|DXE_DRIVER UEFI_APPLICATION UEFI_DRIVER
+  DESTRUCTOR     = SetupLangLibDestructor
+
+[Sources]
+  SetupLangLib.c
+  Lang/en-US.uni
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  SetupPkg/SetupPkg.dec
+
+[LibraryClasses]
+  HiiLib
+  MemoryAllocationLib
+  BaseMemoryLib
+  UefiBootServicesTableLib

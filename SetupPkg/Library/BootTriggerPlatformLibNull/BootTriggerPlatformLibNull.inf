@@ -1,0 +1,21 @@
+## @file
+#  BootTriggerPlatformLib: no buttons.
+#
+#  Copyright (c) 2026, edk2-setup contributors.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010017
+  BASE_NAME      = BootTriggerPlatformLibNull
+  FILE_GUID      = 0c9e5a7b-3d21-48f6-a4b0-e2758d19c6f3
+  MODULE_TYPE    = BASE
+  VERSION_STRING = 1.0
+  LIBRARY_CLASS  = BootTriggerPlatformLib
+
+[Sources]
+  BootTriggerPlatformLibNull.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  SetupPkg/SetupPkg.dec

@@ -1,0 +1,30 @@
+## @file
+#  SetupUiLib instance for PC builds (TuiPkg, Aptio-like text UI).
+#
+#  Copyright (c) 2026, edk2-setup contributors.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010017
+  BASE_NAME      = SetupUiTuiLib
+  FILE_GUID      = 4d0b7f3e-c2a1-4e86-9f5d-17a3b8e60c29
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 1.0
+  LIBRARY_CLASS  = SetupUiLib|DXE_DRIVER UEFI_APPLICATION UEFI_DRIVER
+
+[Sources]
+  SetupUiTuiLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  SetupPkg/SetupPkg.dec
+  TuiPkg/TuiPkg.dec
+
+[LibraryClasses]
+  TuiLib
+  SetupLangLib
+  BaseLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib

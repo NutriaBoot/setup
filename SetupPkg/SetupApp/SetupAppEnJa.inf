@@ -1,0 +1,60 @@
+## @file
+#  Setup front end (replaces MdeModulePkg UiApp). English and Japanese strings.
+#  The platform DSC places it under the UiApp file GUID (see Platform/).
+#
+#  Copyright (c) 2026, edk2-setup contributors.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010017
+  BASE_NAME      = SetupApp
+  FILE_GUID      = b62f0d18-c7e4-4a35-8f91-4e2a7c63d0b5
+  MODULE_TYPE    = UEFI_APPLICATION
+  VERSION_STRING = 1.0
+  ENTRY_POINT    = SetupAppMain
+
+[Sources]
+  SetupApp.c
+  SetupAppData.h
+  SetupAppVfr.vfr
+  Lang/en-US.uni
+  Lang/ja-JP.uni
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  SetupPkg/SetupPkg.dec
+
+[LibraryClasses]
+  UefiApplicationEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  UefiLib
+  BaseLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  PrintLib
+  HiiLib
+  DevicePathLib
+  UefiBootManagerLib
+  PcdLib
+  DebugLib
+
+[Guids]
+  gEfiGlobalVariableGuid
+  gEfiIfrTianoGuid
+  gEfiHiiPlatformSetupFormsetGuid
+  gSetupAppFormSetGuid
+  gSetupAppFileGuid
+
+[Protocols]
+  gEfiFormBrowser2ProtocolGuid
+  gEdkiiFormBrowserEx2ProtocolGuid
+  gEfiHiiConfigAccessProtocolGuid
+  gEfiHiiConfigRoutingProtocolGuid
+  gEfiHiiDatabaseProtocolGuid
+  gEfiDevicePathProtocolGuid
+
+[Pcd]
+  gSetupPkgTokenSpaceGuid.PcdSetupFormSetOrder

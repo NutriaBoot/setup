@@ -1,0 +1,60 @@
+## @file
+#  Boot triggers: Setup / Boot Menu keys and platform buttons / touch.
+#
+#  Copyright (c) 2026, edk2-setup contributors.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010017
+  BASE_NAME      = BootTriggerDxe
+  FILE_GUID      = 5e9b30d7-14a6-4f2c-b8e3-c06f72a1d94b
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 1.0
+  ENTRY_POINT    = BootTriggerDxeEntry
+
+[Sources]
+  BootTriggerDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  SetupPkg/SetupPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  UefiLib
+  BaseLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  DevicePathLib
+  UefiBootManagerLib
+  PcdLib
+  DebugLib
+  BootTriggerPlatformLib
+
+[Guids]
+  gSetupAppFileGuid
+  gEfiGlobalVariableGuid
+
+[Protocols]
+  gEfiSimpleTextInputExProtocolGuid     ## PRODUCES
+  gEfiSimpleTextInProtocolGuid          ## PRODUCES
+  gEfiDevicePathProtocolGuid            ## PRODUCES
+  gEfiAbsolutePointerProtocolGuid       ## SOMETIMES_CONSUMES
+  gEfiFirmwareVolume2ProtocolGuid       ## CONSUMES
+  gEfiLoadedImageProtocolGuid           ## CONSUMES
+
+[Pcd]
+  gSetupPkgTokenSpaceGuid.PcdBootTriggerMap
+  gSetupPkgTokenSpaceGuid.PcdBootTriggerSetupScanCode
+  gSetupPkgTokenSpaceGuid.PcdBootTriggerBootMenuScanCode
+  gSetupPkgTokenSpaceGuid.PcdBootTriggerRegisterKeys
+  gSetupPkgTokenSpaceGuid.PcdBootTriggerTouchWindowMs
+  gSetupPkgTokenSpaceGuid.PcdSetupAppBootDescription
+  gEfiMdeModulePkgTokenSpaceGuid.PcdBootManagerMenuFile
+
+[Depex]
+  gEfiVariableArchProtocolGuid AND gEfiVariableWriteArchProtocolGuid
