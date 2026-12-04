@@ -26,7 +26,22 @@ struct _SUI_CONTEXT {
   CHAR16        *StrValue;     ///< string returned in an action
   UINTN         *Order;        ///< order returned in an action
   BOOLEAN       Done;
+  TUI_WIDGET    *LastRoot;     ///< previous page, kept as dialog background
 };
+
+STATIC
+VOID
+DropLastPage (
+  IN SUI_CONTEXT  *C
+  )
+{
+  if (C->LastRoot != NULL) {
+    C->Screen.Root  = NULL;
+    C->Screen.Focus = NULL;
+    TuiWidgetFree (C->LastRoot);
+    C->LastRoot = NULL;
+  }
+}
 
 STATIC
 VOID
@@ -81,6 +96,7 @@ SetupUiClose (
     return;
   }
 
+  DropLastPage (Ctx);
   TuiScreenFini (&Ctx->Screen);
   if (Ctx->StrValue != NULL) {
     ZeroMem (Ctx->StrValue, StrSize (Ctx->StrValue));
@@ -360,6 +376,7 @@ SetupUiShowPage (
   UINTN       Len;
 
   ZeroMem (Action, sizeof (*Action));
+  DropLastPage (C);
   C->Page = Page;
   C->Act  = Action;
   C->Done = FALSE;
@@ -438,10 +455,11 @@ SetupUiShowPage (
 
   TuiRun (&C->Screen, RefreshMs);
 
-  C->Screen.Root  = NULL;
-  C->Screen.Focus = NULL;
-  C->Help         = NULL;
-  TuiWidgetFree (Root);
+  // Keep the page on screen (behind dialogs the engine may show while it
+  // processes the action); it is released by the next page or on close.
+  TuiSetHandler (Root, NULL, NULL);
+  C->LastRoot = Root;
+  C->Help     = NULL;
   FreePool (C->Fields);
   C->Fields = NULL;
   if (!C->Done) {
@@ -546,6 +564,7 @@ SetupUiMenu (
   MENU_CTX    M;
   TUI_WIDGET  *Pad;
 
+  DropLastPage (C);
   ZeroMem (&M, sizeof (M));
   M.C    = C;
   M.Help = Help;

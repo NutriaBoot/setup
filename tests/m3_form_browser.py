@@ -14,7 +14,7 @@ fw = Path(sys.argv[1])
 out = Path(__file__).resolve().parent.parent / "out" / "m3"
 m = Machine(fw, out).start()
 try:
-    first = boot_values(m.wait_log("SETUPTEST boot", 1)[0])
+    first = boot_values(m.wait_log("SETUPTEST boot ", 1)[0])
     expect(first["num"] == "100" and first["check"] == "1", "initial values present")
 
     # ---- Boot 1: edit and save
@@ -50,7 +50,7 @@ try:
 
     # ---- reboot: values persisted
     m.reset()
-    lines = m.wait_log("SETUPTEST boot", 2)
+    lines = m.wait_log("SETUPTEST boot ", 2)
     v = boot_values(lines[1])
     print("  boot 2:", lines[1])
     expect(v["check"] == "0", "checkbox saved")
@@ -73,7 +73,7 @@ try:
     m.keys("n")                         # No -> discard and exit
     expect(m.screen_has("Shell>", timeout=30), "boot continues after discard")
     m.reset()
-    lines = m.wait_log("SETUPTEST boot", 3)
+    lines = m.wait_log("SETUPTEST boot ", 3)
     v = boot_values(lines[2])
     print("  boot 3:", lines[2])
     expect(v["num"] == "250" and v["check"] == "0", "discarded changes not saved")
