@@ -133,7 +133,9 @@ formset
       minsize = 2, maxsize = 15,
     endpassword;
 
-    grayoutif match (stringref(STRING_TOKEN(STR_ALPHA)), stringref(STRING_TOKEN(STR_BETA)));
+    // An expression that cannot be evaluated (map without a matching
+    // entry is Undefined): the question must stay read-only.
+    grayoutif map (4 : 1, TRUE; 2, FALSE;);
       numeric varid = SetupTestData.Dep,
         prompt = STRING_TOKEN(STR_UNSUP), help = STRING_TOKEN(STR_EMPTY),
         minimum = 0, maximum = 9, step = 1,
@@ -148,6 +150,77 @@ formset
 
     label LABEL_DYN_START;
     label LABEL_DYN_END;
+
+    goto FORM_EXPR,
+      prompt = STRING_TOKEN(STR_EXPR), help = STRING_TOKEN(STR_EMPTY);
+  endform;
+
+  form formid = FORM_EXPR,
+    title = STRING_TOKEN(STR_EXPR);
+
+    suppressif NOT (map (2 : 1, 10; 2, 20; 3, 30;) == 20);
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_OK_MAP);
+    endif;
+    suppressif map (2 : 1, 10; 2, 20; 3, 30;) == 20;
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_NG_MAP);
+    endif;
+    suppressif NOT (match (stringref(STRING_TOKEN(STR_PAT)), stringref(STRING_TOKEN(STR_ABCD))));
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_OK_MATCH);
+    endif;
+    suppressif match (stringref(STRING_TOKEN(STR_PAT)), stringref(STRING_TOKEN(STR_ABCD)));
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_NG_MATCH);
+    endif;
+    suppressif NOT (NOT match (stringref(STRING_TOKEN(STR_ABCD)), stringref(STRING_TOKEN(STR_PAT))));
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_OK_NOMATCH);
+    endif;
+    suppressif NOT match (stringref(STRING_TOKEN(STR_ABCD)), stringref(STRING_TOKEN(STR_PAT)));
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_NG_NOMATCH);
+    endif;
+    suppressif NOT (match2 (stringref(STRING_TOKEN(STR_REGEX)), stringref(STRING_TOKEN(STR_ABCD)), SETUP_TEST_REGEX_POSIX_GUID));
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_OK_MATCH2);
+    endif;
+    suppressif match2 (stringref(STRING_TOKEN(STR_REGEX)), stringref(STRING_TOKEN(STR_ABCD)), SETUP_TEST_REGEX_POSIX_GUID);
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_NG_MATCH2);
+    endif;
+    suppressif NOT (token (stringref(STRING_TOKEN(STR_CSV)), stringref(STRING_TOKEN(STR_COMMA)), 1) == stringref(STRING_TOKEN(STR_B)));
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_OK_TOKEN);
+    endif;
+    suppressif token (stringref(STRING_TOKEN(STR_CSV)), stringref(STRING_TOKEN(STR_COMMA)), 1) == stringref(STRING_TOKEN(STR_B));
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_NG_TOKEN);
+    endif;
+    suppressif NOT (span (flags = FIRST_NON_MATCH, stringref(STRING_TOKEN(STR_ABC123)), stringref(STRING_TOKEN(STR_AZ)), 0) == 3);
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_OK_SPAN);
+    endif;
+    suppressif span (flags = FIRST_NON_MATCH, stringref(STRING_TOKEN(STR_ABC123)), stringref(STRING_TOKEN(STR_AZ)), 0) == 3;
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_NG_SPAN);
+    endif;
+    suppressif NOT (get (SetupTestBuf.BufVal) == 5);
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_OK_GET);
+    endif;
+    suppressif get (SetupTestBuf.BufVal) == 5;
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_NG_GET);
+    endif;
+    suppressif NOT (set (SetupTestData.SetTarget, 42));
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_OK_SET);
+    endif;
+    suppressif set (SetupTestData.SetTarget, 42);
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_NG_SET);
+    endif;
+    suppressif NOT (questionrefval (guid = SETUP_TEST_FORMSET_GUID, 0x1005) == 5);
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_OK_QREFG);
+    endif;
+    suppressif questionrefval (guid = SETUP_TEST_FORMSET_GUID, 0x1005) == 5;
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_NG_QREFG);
+    endif;
+    suppressif NOT (questionrefval (devicepath = STRING_TOKEN(STR_DP), 0x1005) == 5);
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_OK_QREFD);
+    endif;
+    suppressif questionrefval (devicepath = STRING_TOKEN(STR_DP), 0x1005) == 5;
+      text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_NG_QREFD);
+    endif;
+
+    label LABEL_LEGACY_START;
+    label LABEL_LEGACY_END;
   endform;
 
 endformset;

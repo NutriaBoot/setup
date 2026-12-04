@@ -24,6 +24,7 @@ typedef struct {
   EFI_HII_TIME    Time;
   UINT8           Reject;
   UINT16          Pw[16];
+  UINT8           SetTarget;       ///< written by EFI_IFR_SET in the expression form
 } SETUP_TEST_DATA;
 
 typedef struct {
@@ -33,6 +34,16 @@ typedef struct {
 
 #define FORM_BASIC     1
 #define FORM_CALLBACK  2
+#define FORM_EXPR      3
+
+/// EFI_REGEX_SYNTAX_TYPE_POSIX_EXTENDED_GUID (literal: the VFR cannot include the protocol header)
+#define SETUP_TEST_REGEX_POSIX_GUID   { 0x5F05B20F, 0x4A56, 0xC231, { 0xFA, 0x0B, 0xA7, 0xB1, 0xF1, 0x10, 0x04, 0x1D } }
+
+/// Pre-UEFI 2.3.1 EFI variable storage (added at run time: VfrCompile cannot emit it)
+#define VARSTORE_LEGACY  0x4
+#define QID_LEGACY       0x1006
+#define LABEL_LEGACY_START  0x200
+#define LABEL_LEGACY_END    0x201
 
 #define VARSTORE_DATA  0x1
 #define VARSTORE_BUF   0x2

@@ -34,16 +34,21 @@ IFR: formset/form/form-map, goto (REF1-5, other formsets, device path),
 subtitle, text, action, reset button, checkbox, oneof, numeric (incl. EDK II
 bit fields), string, password (driver callback protocol), orderedlist, date,
 time; suppressif, grayoutif, disableif, default (constant, expression,
-option/checkbox flags, callback), value, rule, inconsistentif, nosubmitif,
-warningif, refresh; varstore (buffer), efivarstore, name/value.
-Expressions: constants, question references, equality lists, logic,
-comparison, arithmetic, bitwise, conditional, string ops (catenate, mid,
-find, length, to-lower/upper/string/uint/boolean), rule-ref, security.
+option/checkbox flags, callback), value, read/write, rule, inconsistentif,
+nosubmitif, warningif, refresh; varstore (buffer), efivarstore, name/value,
+and the pre-UEFI 2.3.1 EFI variable storage (one variable per question).
+Expressions: every IFR expression opcode - constants, question references
+(questionref 1/2/3 incl. device path and formset GUID forms), equality lists,
+logic, comparison, arithmetic, bitwise, conditional, map, string ops
+(catenate, mid, find, token, span, length, to-lower/upper/string/uint/
+boolean), match (wildcards) and match2 (EFI_REGULAR_EXPRESSION_PROTOCOL),
+get/set on any varstore or the real time clock, rule-ref, security.
+Operand order and Undefined results follow the EDK II reference browser.
 
-Not supported (shown read-only and marked, never saved by guess): `match`,
-`match2`, `map`, `span`, `token`, `get`/`set`, question-ref3 with device
-path/GUID, the pre-UEFI-2.3.1 per-question EFI variable storage. A formset
-with parse errors is never saved.
+An expression that cannot be evaluated (e.g. map without a matching entry,
+match2 without a regular expression driver) leaves the question read-only
+and marked; it is never saved by guess. A formset with parse errors is never
+saved.
 
 Saving reports each storage that failed; the others are still saved.
 
@@ -57,6 +62,7 @@ git clone https://github.com/mouseos/edk2-virtual-keyboard
 cd edk2-setup
 scripts/build-platform.sh ovmf-x64 TUI DEBUG            # PC
 scripts/build-platform.sh ovmf-x64 GUI DEBUG --lang EN_JA   # tablet
+scripts/build-platform.sh ovmf-x64 GUI DEBUG --rotation 90  # portrait panel
 scripts/build-platform.sh armvirt-aarch64 TUI DEBUG
 ```
 
@@ -75,6 +81,7 @@ Upstream is pinned by the `edk2` submodule (edk2-stable202611).
 | `edk2-virtual-keyboard/tests/m6_vk.py` | on-screen keyboard in the UEFI Shell |
 | `tests/m7_tablet.py` | buttons / touch open Boot Menu and Setup; strings and passwords with the on-screen keyboard |
 | `tests/m8_hii.py` | HII compatibility (callbacks, password, dynamic forms, varstores, save failure, defaults, DriverSample) |
+| `tests/m8_expr.py` | map, match, match2, token, span, get, set, questionref3 (GUID / device path), pre-2.3.1 EFI variable storage |
 | `tests/m9_arch.py` | AArch64 (ArmVirtQemu) |
 | `tests/lang_check.py`, `tests/lang_check_gui.py` | Main > Language switches the UI to Japanese (EN_JA builds) |
 | `scripts/measure.sh` + `scripts/size_report.py`, `tests/m10_ram.py` | RELEASE size and RAM; results in [docs/measurements.md](docs/measurements.md) |

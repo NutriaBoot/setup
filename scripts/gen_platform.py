@@ -108,6 +108,8 @@ def main():
     ap.add_argument("--platform", required=True, choices=sorted(PLATFORMS))
     ap.add_argument("--ui", default="TUI", choices=["TUI", "GUI"])
     ap.add_argument("--lang", default="EN", choices=["EN", "EN_JA"])
+    ap.add_argument("--rotation", type=int, default=0, choices=[0, 90, 180, 270],
+                    help="GUI screen rotation (clockwise) for Setup, Boot Menu and the on-screen keyboard")
     ap.add_argument("--test", action="store_true", help="add DriverSampleDxe and QEMU trigger buttons")
     ap.add_argument("--roots", default="", help="extra package roots (colon separated)")
     a = ap.parse_args()
@@ -156,6 +158,8 @@ def main():
         tail.append("!include VirtualKeyboardPkg/VirtualKeyboardPkgLibs.dsc.inc")
     tail.append("\n[PcdsFixedAtBuild]")
     tail.append('  gSetupPkgTokenSpaceGuid.PcdSetupAppBootDescription|L"EFI Firmware Setup"')
+    if a.rotation:
+        tail.append("  gGuiPkgTokenSpaceGuid.PcdGuiRotation|%d" % a.rotation)
     if a.lang == "EN_JA":
         tail.append('  gEfiMdePkgTokenSpaceGuid.PcdUefiVariableDefaultPlatformLangCodes|"en-US;ja-JP"')
         tail.append('  gEfiMdePkgTokenSpaceGuid.PcdUefiVariableDefaultLangCodes|"engjpn"')
@@ -177,6 +181,8 @@ def main():
     if a.test:
         tail.append("  MdeModulePkg/Universal/DriverSampleDxe/DriverSampleDxe.inf")
         tail.append("  SetupPkg/Test/SetupTestDxe/SetupTestDxe.inf")
+        # EFI_REGULAR_EXPRESSION_PROTOCOL for the IFR match2 test
+        tail.append("  MdeModulePkg/Universal/RegularExpressionDxe/RegularExpressionDxe.inf")
     dsc = dsc.rstrip() + "\n" + "\n".join(tail) + "\n"
     open(os.path.join(out_pkg, name + ".dsc"), "w", encoding="utf-8", newline="\n").write(dsc)
 
@@ -193,6 +199,7 @@ def main():
     if a.test:
         infs.append("INF  MdeModulePkg/Universal/DriverSampleDxe/DriverSampleDxe.inf")
         infs.append("INF  SetupPkg/Test/SetupTestDxe/SetupTestDxe.inf")
+        infs.append("INF  MdeModulePkg/Universal/RegularExpressionDxe/RegularExpressionDxe.inf")
     block = "\n# SetupPkg integration (generated)\n" + "\n".join(infs) + "\n"
 
     # Insert into the FV that held HiiDatabase (the DXE FV), right after it.

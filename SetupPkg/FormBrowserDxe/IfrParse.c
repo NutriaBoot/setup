@@ -389,9 +389,15 @@ InitQuestion (
     }
 
     St->Storage = S;
-    if (S->Type == FbStorageNameValue) {
+    if ((S->Type == FbStorageNameValue) || (S->Type == FbStorageEfiVariable)) {
+      // Name/value: the entry name. Legacy EFI variable storage: the name of
+      // the question's own variable.
       Name = HiiGetString (FormSet->HiiHandle, St->VarName, NULL);
-      if (Name == NULL) {
+      if ((Name == NULL) || (Name[0] == 0)) {
+        if (Name != NULL) {
+          FreePool (Name);
+        }
+
         MarkUnsupported (FormSet, St, L"Name/value question without a name");
         return;
       }
@@ -1419,6 +1425,14 @@ FbFreeFormSet (
 
       if (S->Nv[I].Saved != NULL) {
         FreePool (S->Nv[I].Saved);
+      }
+
+      if (S->Nv[I].Raw != NULL) {
+        FreePool (S->Nv[I].Raw);
+      }
+
+      if (S->Nv[I].RawSaved != NULL) {
+        FreePool (S->Nv[I].RawSaved);
       }
     }
 

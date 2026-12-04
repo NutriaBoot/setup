@@ -75,6 +75,14 @@ LogData (
     D.Date.Year, D.Date.Month, D.Date.Day, D.Time.Hour, D.Time.Minute, D.Time.Second, mBuf.BufVal, mNvA, StrLen (mPw)
     ));
   {
+    UINT8  Legacy;
+
+    Legacy = 0;
+    Size   = sizeof (Legacy);
+    gRT->GetVariable (L"SetupTestLegacy", &mGuid, NULL, &Size, &Legacy);
+    DEBUG ((DEBUG_ERROR, "SETUPTEST %a-expr settarget=%d legacy=%d\n", Tag, D.SetTarget, Legacy));
+  }
+  {
     UINT16  Order[32];
     CHAR8   Text[32 * 5 + 1];
     UINTN   I;
@@ -309,6 +317,69 @@ Callback (
 
 STATIC EFI_HII_CONFIG_ACCESS_PROTOCOL  mAccess = { ExtractConfig, RouteConfig, Callback };
 
+/**
+  Add a pre-UEFI 2.3.1 EFI variable storage (EFI_IFR_VARSTORE_EFI without
+  Size/Name: every question names its own variable) and a numeric question
+  using it. VfrCompile can no longer emit this form, so it is built here.
+**/
+STATIC
+VOID
+AddLegacyStorage (
+  VOID
+  )
+{
+  VOID                *Start;
+  VOID                *End;
+  EFI_IFR_GUID_LABEL  *L;
+
+  #pragma pack(1)
+  struct {
+    EFI_IFR_OP_HEADER    Header;
+    EFI_VARSTORE_ID      VarStoreId;
+    EFI_GUID             Guid;
+    UINT32               Attributes;
+  } Vs;
+  #pragma pack()
+
+  Start = HiiAllocateOpCodeHandle ();
+  End   = HiiAllocateOpCodeHandle ();
+  if ((Start == NULL) || (End == NULL)) {
+    return;
+  }
+
+  L               = (EFI_IFR_GUID_LABEL *)HiiCreateGuidOpCode (Start, &gEfiIfrTianoGuid, NULL, sizeof (EFI_IFR_GUID_LABEL));
+  L->ExtendOpCode = EFI_IFR_EXTEND_OP_LABEL;
+  L->Number       = LABEL_LEGACY_START;
+  L               = (EFI_IFR_GUID_LABEL *)HiiCreateGuidOpCode (End, &gEfiIfrTianoGuid, NULL, sizeof (EFI_IFR_GUID_LABEL));
+  L->ExtendOpCode = EFI_IFR_EXTEND_OP_LABEL;
+  L->Number       = LABEL_LEGACY_END;
+
+  ZeroMem (&Vs, sizeof (Vs));
+  Vs.Header.OpCode = EFI_IFR_VARSTORE_EFI_OP;
+  Vs.Header.Length = (UINT8)sizeof (Vs);
+  Vs.VarStoreId    = VARSTORE_LEGACY;
+  CopyGuid (&Vs.Guid, &mGuid);
+  Vs.Attributes = VAR_ATTR;
+  HiiCreateRawOpCodes (Start, (UINT8 *)&Vs, sizeof (Vs));
+  HiiCreateNumericOpCode (
+    Start,
+    QID_LEGACY,
+    VARSTORE_LEGACY,
+    STRING_TOKEN (STR_LEGACY_NAME),         // VarStoreInfo.VarName: the variable
+    STRING_TOKEN (STR_LEGACY),
+    STRING_TOKEN (STR_EMPTY),
+    0,
+    EFI_IFR_NUMERIC_SIZE_1 | EFI_IFR_DISPLAY_UINT_DEC,
+    0,
+    200,
+    1,
+    NULL
+    );
+  HiiUpdateForm (mHii, &mGuid, FORM_EXPR, Start, End);
+  HiiFreeOpCodeHandle (Start);
+  HiiFreeOpCodeHandle (End);
+}
+
 EFI_STATUS
 EFIAPI
 SetupTestDxeEntry (
@@ -360,6 +431,10 @@ SetupTestDxeEntry (
   }
 
   mHii = HiiAddPackages (&mGuid, mHandle, SetupTestVfrBin, SetupTestDxeStrings, NULL);
+  if (mHii != NULL) {
+    AddLegacyStorage ();
+  }
+
   LogData ("boot");
   return (mHii != NULL) ? EFI_SUCCESS : EFI_OUT_OF_RESOURCES;
 }

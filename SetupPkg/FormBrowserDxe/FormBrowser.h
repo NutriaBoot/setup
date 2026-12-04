@@ -24,6 +24,7 @@
 #include <Protocol/HiiConfigRouting.h>
 #include <Protocol/HiiConfigAccess.h>
 #include <Protocol/HiiPopup.h>
+#include <Protocol/RegularExpressionProtocol.h>
 #include <Protocol/DevicePath.h>
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
@@ -67,6 +68,10 @@ typedef struct {
   CHAR16    *Name;
   CHAR16    *Value;          ///< edit value (hex string as in <ConfigResp>)
   CHAR16    *Saved;
+  UINT8     *Raw;            ///< legacy EFI variable storage: edit bytes
+  UINT8     *RawSaved;       ///< bytes as last loaded/saved
+  UINTN     RawSize;
+  UINTN     RawSavedSize;
 } FB_NAME_VALUE;
 
 typedef struct {
@@ -81,7 +86,7 @@ typedef struct {
   UINT8              *Edit;          ///< Buffer / EfiBuffer: edit copy
   UINT8              *Saved;         ///< Buffer / EfiBuffer: copy as last loaded/saved
   UINT8              *Valid;         ///< per-byte: covered by a question
-  FB_NAME_VALUE      *Nv;            ///< NameValue entries
+  FB_NAME_VALUE      *Nv;            ///< NameValue entries / EfiVariable variables
   UINTN              NvCount;
   CHAR16             *ConfigHdr;     ///< GUID=..&NAME=..&PATH=..
   BOOLEAN            Loaded;

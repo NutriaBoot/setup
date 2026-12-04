@@ -101,6 +101,59 @@ CutAltCfg (
   }
 }
 
+/**
+  Legacy EFI variable storage: read one question variable into Raw.
+  A missing variable reads as zero bytes (the question shows zero / empty).
+**/
+STATIC
+EFI_STATUS
+LoadRawVariable (
+  IN FB_STORAGE     *S,
+  IN FB_NAME_VALUE  *Nv
+  )
+{
+  EFI_STATUS  Status;
+  UINTN       Size;
+
+  if (Nv->Raw != NULL) {
+    FreePool (Nv->Raw);
+    Nv->Raw = NULL;
+  }
+
+  if (Nv->RawSaved != NULL) {
+    FreePool (Nv->RawSaved);
+    Nv->RawSaved = NULL;
+  }
+
+  Nv->RawSize      = 0;
+  Nv->RawSavedSize = 0;
+  Size             = 0;
+  Status           = gRT->GetVariable (Nv->Name, &S->Guid, NULL, &Size, NULL);
+  if (Status == EFI_NOT_FOUND) {
+    return EFI_SUCCESS;
+  }
+
+  if (Status != EFI_BUFFER_TOO_SMALL) {
+    return Status;
+  }
+
+  Nv->Raw      = AllocateZeroPool (Size);
+  Nv->RawSaved = AllocateZeroPool (Size);
+  if ((Nv->Raw == NULL) || (Nv->RawSaved == NULL)) {
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  Status = gRT->GetVariable (Nv->Name, &S->Guid, NULL, &Size, Nv->Raw);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  CopyMem (Nv->RawSaved, Nv->Raw, Size);
+  Nv->RawSize      = Size;
+  Nv->RawSavedSize = Size;
+  return EFI_SUCCESS;
+}
+
 EFI_STATUS
 FbLoadStorage (
   IN FB_FORMSET  *FormSet,
@@ -203,6 +256,15 @@ FbLoadStorage (
         }
 
         FreePool (Results);
+      }
+
+      break;
+
+    case FbStorageEfiVariable:
+      // Pre-UEFI 2.3.1 storage: every question has its own variable.
+      Status = EFI_SUCCESS;
+      for (I = 0; I < S->NvCount && !EFI_ERROR (Status); I++) {
+        Status = LoadRawVariable (S, &S->Nv[I]);
       }
 
       break;
@@ -552,6 +614,29 @@ FbGetQuestionValue (
       Nv = FindNv (FormSet, St);
       Status = (Nv != NULL && Nv->Value != NULL) ? NvToValue (St, Nv->Value, &St->Value) : EFI_NOT_FOUND;
       break;
+    case FbStorageEfiVariable:
+      Nv = FindNv (FormSet, St);
+      if ((Nv == NULL) || St->BitField || (St->Width == 0)) {
+        Status = (Nv == NULL) ? EFI_NOT_FOUND : EFI_UNSUPPORTED;
+        break;
+      }
+
+      {
+        UINT8  *Tmp = AllocateZeroPool (St->Width);
+        if (Tmp == NULL) {
+          Status = EFI_OUT_OF_RESOURCES;
+          break;
+        }
+
+        if (Nv->Raw != NULL) {
+          CopyMem (Tmp, Nv->Raw, MIN (Nv->RawSize, St->Width));
+        }
+
+        Status = BytesToValue (St, Tmp, &St->Value);
+        FreePool (Tmp);
+      }
+
+      break;
     default:
       Status = EFI_UNSUPPORTED;
       break;
@@ -642,6 +727,29 @@ FbSetQuestionValue (
 
         Nv->Value = Hex;
         break;
+      case FbStorageEfiVariable:
+        Nv = FindNv (FormSet, St);
+        if ((Nv == NULL) || St->BitField || (St->Width == 0)) {
+          return (Nv == NULL) ? EFI_NOT_FOUND : EFI_UNSUPPORTED;
+        }
+
+        if (Nv->RawSize < St->Width) {
+          Tmp = AllocateZeroPool (St->Width);
+          if (Tmp == NULL) {
+            return EFI_OUT_OF_RESOURCES;
+          }
+
+          if (Nv->Raw != NULL) {
+            CopyMem (Tmp, Nv->Raw, Nv->RawSize);
+            FreePool (Nv->Raw);
+          }
+
+          Nv->Raw     = Tmp;
+          Nv->RawSize = St->Width;
+        }
+
+        ValueToBytes (St, Value, Nv->Raw);
+        break;
       default:
         return EFI_UNSUPPORTED;
     }
@@ -683,6 +791,16 @@ FbStorageDirty (
     case FbStorageNameValue:
       for (I = 0; I < S->NvCount; I++) {
         if ((S->Nv[I].Value != NULL) && (S->Nv[I].Saved != NULL) && (StrCmp (S->Nv[I].Value, S->Nv[I].Saved) != 0)) {
+          return TRUE;
+        }
+      }
+
+      return FALSE;
+    case FbStorageEfiVariable:
+      for (I = 0; I < S->NvCount; I++) {
+        if ((S->Nv[I].RawSize != S->Nv[I].RawSavedSize) ||
+            ((S->Nv[I].RawSize > 0) && (CompareMem (S->Nv[I].Raw, S->Nv[I].RawSaved, S->Nv[I].RawSize) != 0)))
+        {
           return TRUE;
         }
       }
@@ -800,6 +918,36 @@ SubmitStorage (
 
       return Status;
 
+    case FbStorageEfiVariable:
+      Status = EFI_SUCCESS;
+      for (I = 0; I < S->NvCount; I++) {
+        FB_NAME_VALUE  *Nv = &S->Nv[I];
+        UINT8          *Copy;
+        if ((Nv->RawSize == Nv->RawSavedSize) && ((Nv->RawSize == 0) || (CompareMem (Nv->Raw, Nv->RawSaved, Nv->RawSize) == 0))) {
+          continue;
+        }
+
+        if (EFI_ERROR (gRT->SetVariable (Nv->Name, &S->Guid,
+                         (S->Attributes != 0) ? S->Attributes : (EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS),
+                         Nv->RawSize, Nv->Raw)))
+        {
+          Status = EFI_DEVICE_ERROR;      // keep going: report, save the rest
+          continue;
+        }
+
+        Copy = AllocateCopyPool (Nv->RawSize, Nv->Raw);
+        if (Copy != NULL) {
+          if (Nv->RawSaved != NULL) {
+            FreePool (Nv->RawSaved);
+          }
+
+          Nv->RawSaved     = Copy;
+          Nv->RawSavedSize = Nv->RawSize;
+        }
+      }
+
+      return Status;
+
     default:
       return EFI_UNSUPPORTED;
   }
@@ -876,6 +1024,16 @@ FbDiscardFormSet (
         }
 
         S->Nv[I].Value = AllocateCopyPool (StrSize (S->Nv[I].Saved), S->Nv[I].Saved);
+      }
+    } else if (S->Type == FbStorageEfiVariable) {
+      for (I = 0; I < S->NvCount; I++) {
+        FB_NAME_VALUE  *Nv = &S->Nv[I];
+        if (Nv->Raw != NULL) {
+          FreePool (Nv->Raw);
+        }
+
+        Nv->Raw     = (Nv->RawSavedSize > 0) ? AllocateCopyPool (Nv->RawSavedSize, Nv->RawSaved) : NULL;
+        Nv->RawSize = (Nv->Raw != NULL) ? Nv->RawSavedSize : 0;
       }
     }
   }

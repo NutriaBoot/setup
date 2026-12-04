@@ -328,6 +328,583 @@ QuestionValue (
 }
 
 STATIC
+VOID
+PushUndefined (
+  IN VSTACK  *S
+  )
+{
+  EFI_HII_VALUE  V;
+
+  ZeroMem (&V, sizeof (V));
+  V.Type = EFI_IFR_TYPE_UNDEFINED;
+  Push (S, &V);
+}
+
+/**
+  End of one sub-expression starting at P (MAP pairs): a single opcode, or
+  an opcode with the scope bit up to its matching EFI_IFR_END. NULL when
+  malformed.
+**/
+STATIC
+UINT8 *
+SubExprEnd (
+  IN UINT8  *P,
+  IN UINT8  *End
+  )
+{
+  UINTN  Depth;
+
+  if ((P + sizeof (EFI_IFR_OP_HEADER) > End) || (OPLEN (P) < sizeof (EFI_IFR_OP_HEADER)) || (P + OPLEN (P) > End)) {
+    return NULL;
+  }
+
+  if (!HDR (P)->Scope) {
+    return P + OPLEN (P);
+  }
+
+  Depth = 1;
+  P    += OPLEN (P);
+  while (Depth > 0) {
+    if ((P + sizeof (EFI_IFR_OP_HEADER) > End) || (OPLEN (P) < sizeof (EFI_IFR_OP_HEADER)) || (P + OPLEN (P) > End)) {
+      return NULL;
+    }
+
+    if (HDR (P)->OpCode == EFI_IFR_END_OP) {
+      Depth--;
+    } else if (HDR (P)->Scope) {
+      Depth++;
+    }
+
+    P += OPLEN (P);
+  }
+
+  return P;
+}
+
+STATIC
+CHAR16
+LowerChar (
+  IN CHAR16  C
+  )
+{
+  return ((C >= L'A') && (C <= L'Z')) ? (CHAR16)(C - L'A' + L'a') : C;
+}
+
+/**
+  Case-insensitive pattern match with '*', '?' and '[...]' (ranges with
+  '-'), the semantics of EFI_UNICODE_COLLATION_PROTOCOL.MetaiMatch used by
+  EFI_IFR_MATCH.
+**/
+STATIC
+BOOLEAN
+MetaiMatch (
+  IN CONST CHAR16  *Str,
+  IN CONST CHAR16  *Pat,
+  IN UINTN         Depth
+  )
+{
+  CHAR16   C;
+  CHAR16   Prev;
+  BOOLEAN  Hit;
+
+  if (Depth > 64) {
+    return FALSE;
+  }
+
+  for ( ; ;) {
+    switch (*Pat) {
+      case 0:
+        return (BOOLEAN)(*Str == 0);
+      case L'*':
+        Pat++;
+        for ( ; ;) {
+          if (MetaiMatch (Str, Pat, Depth + 1)) {
+            return TRUE;
+          }
+
+          if (*Str == 0) {
+            return FALSE;
+          }
+
+          Str++;
+        }
+
+      case L'?':
+        if (*Str == 0) {
+          return FALSE;
+        }
+
+        Str++;
+        Pat++;
+        break;
+      case L'[':
+        if (*Str == 0) {
+          return FALSE;
+        }
+
+        C    = LowerChar (*Str);
+        Hit  = FALSE;
+        Prev = 0;
+        Pat++;
+        while ((*Pat != 0) && (*Pat != L']')) {
+          if ((*Pat == L'-') && (Prev != 0) && (Pat[1] != 0) && (Pat[1] != L']')) {
+            if ((C >= LowerChar (Prev)) && (C <= LowerChar (Pat[1]))) {
+              Hit = TRUE;
+            }
+
+            Prev = 0;
+            Pat += 2;
+            continue;
+          }
+
+          Prev = *Pat;
+          if (LowerChar (*Pat) == C) {
+            Hit = TRUE;
+          }
+
+          Pat++;
+        }
+
+        if ((*Pat == 0) || !Hit) {
+          return FALSE;
+        }
+
+        Pat++;
+        Str++;
+        break;
+      default:
+        if (LowerChar (*Str) != LowerChar (*Pat)) {
+          return FALSE;
+        }
+
+        Str++;
+        Pat++;
+        break;
+    }
+  }
+}
+
+/**
+  EFI_IFR_MATCH2: match with an EFI_REGULAR_EXPRESSION_PROTOCOL that supports
+  the syntax. EFI_UNSUPPORTED when no such protocol exists.
+**/
+STATIC
+EFI_STATUS
+RegexMatch (
+  IN  EFI_GUID  *Syntax,
+  IN  CHAR16    *Str,
+  IN  CHAR16    *Pat,
+  OUT BOOLEAN   *Result
+  )
+{
+  EFI_STATUS                       Status;
+  EFI_HANDLE                       *Handles;
+  UINTN                            Count;
+  UINTN                            I;
+  UINTN                            J;
+  EFI_REGULAR_EXPRESSION_PROTOCOL  *Re;
+  EFI_REGEX_SYNTAX_TYPE            *Types;
+  UINTN                            Size;
+  UINTN                            Captures;
+
+  if (EFI_ERROR (gBS->LocateHandleBuffer (ByProtocol, &gEfiRegularExpressionProtocolGuid, NULL, &Count, &Handles))) {
+    return EFI_UNSUPPORTED;
+  }
+
+  Status = EFI_UNSUPPORTED;
+  for (I = 0; I < Count && Status == EFI_UNSUPPORTED; I++) {
+    if (EFI_ERROR (gBS->HandleProtocol (Handles[I], &gEfiRegularExpressionProtocolGuid, (VOID **)&Re))) {
+      continue;
+    }
+
+    Size  = 0;
+    Types = NULL;
+    if (Re->GetInfo (Re, &Size, NULL) != EFI_BUFFER_TOO_SMALL) {
+      continue;
+    }
+
+    Types = AllocateZeroPool (Size);
+    if ((Types == NULL) || EFI_ERROR (Re->GetInfo (Re, &Size, Types))) {
+      if (Types != NULL) {
+        FreePool (Types);
+      }
+
+      continue;
+    }
+
+    for (J = 0; J < Size / sizeof (EFI_GUID); J++) {
+      if (CompareGuid (&Types[J], Syntax)) {
+        Status = Re->MatchString (Re, Str, Pat, Syntax, Result, NULL, &Captures);
+        if (Status == EFI_UNSUPPORTED) {
+          Status = EFI_DEVICE_ERROR;      // listed but refused: not "absent"
+        }
+
+        break;
+      }
+    }
+
+    FreePool (Types);
+  }
+
+  FreePool (Handles);
+  return Status;
+}
+
+STATIC
+UINT16
+TypeWidth (
+  IN UINT8  Type
+  )
+{
+  switch (Type) {
+    case EFI_IFR_TYPE_NUM_SIZE_8:  return 1;
+    case EFI_IFR_TYPE_NUM_SIZE_16: return 2;
+    case EFI_IFR_TYPE_NUM_SIZE_32: return 4;
+    case EFI_IFR_TYPE_NUM_SIZE_64: return 8;
+    case EFI_IFR_TYPE_BOOLEAN:     return 1;
+    case EFI_IFR_TYPE_DATE:        return sizeof (EFI_HII_DATE);
+    case EFI_IFR_TYPE_TIME:        return sizeof (EFI_HII_TIME);
+    default:                       return 0;
+  }
+}
+
+/**
+  Re-read the cached values of every question kept in Storage, after
+  EFI_IFR_SET changed it behind their back.
+**/
+STATIC
+VOID
+RefreshStorageQuestions (
+  IN FB_FORMSET  *FormSet,
+  IN FB_STORAGE  *Storage
+  )
+{
+  LIST_ENTRY    *L;
+  LIST_ENTRY    *Ls;
+  FB_STATEMENT  *St;
+
+  for (L = GetFirstNode (&FormSet->Forms); !IsNull (&FormSet->Forms, L); L = GetNextNode (&FormSet->Forms, L)) {
+    FB_FORM  *F = FB_FORM_FROM_LINK (L);
+    for (Ls = GetFirstNode (&F->Statements); !IsNull (&F->Statements, Ls); Ls = GetNextNode (&F->Statements, Ls)) {
+      St = FB_STATEMENT_FROM_LINK (Ls);
+      if (St->IsQuestion && (St->Storage == Storage)) {
+        FbGetQuestionValue (FormSet, St);
+      }
+    }
+  }
+}
+
+/**
+  EFI_IFR_GET / EFI_IFR_SET: read or write a value of a varstore (or a
+  date/time field of the real time clock when VarStoreId is 0) through a
+  temporary question, so all storage kinds share one code path.
+  For SET, *Value is the value to store; for GET it receives the value.
+**/
+STATIC
+EFI_STATUS
+VarStoreAccess (
+  IN     FB_FORMSET     *FormSet,
+  IN     UINT8          *P,
+  IN     BOOLEAN        IsSet,
+  IN OUT EFI_HII_VALUE  *Value
+  )
+{
+  EFI_IFR_GET    *G;
+  FB_STATEMENT   T;
+  EFI_STATUS     Status;
+  EFI_TIME       Time;
+  EFI_HII_VALUE  V;
+  UINT64         X;
+
+  if (OPLEN (P) < sizeof (EFI_IFR_GET)) {
+    return EFI_VOLUME_CORRUPTED;
+  }
+
+  G = (EFI_IFR_GET *)P;           // EFI_IFR_SET has the same layout
+  ZeroMem (&T, sizeof (T));
+  T.Signature  = FB_STATEMENT_SIGNATURE;
+  T.IsQuestion = TRUE;
+  T.VarStoreId = ReadUnaligned16 (&G->VarStoreId);
+  T.VarOffset  = ReadUnaligned16 (&G->VarStoreInfo.VarOffset);
+  T.VarName    = T.VarOffset;
+  T.ValueType  = G->VarStoreType;
+  T.Width      = TypeWidth (G->VarStoreType);
+
+  if (T.VarStoreId == 0) {
+    // Real time clock fields (offsets as in EFI_HII_DATE / EFI_HII_TIME).
+    if ((G->VarStoreType != EFI_IFR_TYPE_DATE) && (G->VarStoreType != EFI_IFR_TYPE_TIME)) {
+      return EFI_UNSUPPORTED;
+    }
+
+    Status = gRT->GetTime (&Time, NULL);
+    if (EFI_ERROR (Status)) {
+      return Status;
+    }
+
+    X = IsSet ? FbValueToU64 (Value) : 0;
+    if (G->VarStoreType == EFI_IFR_TYPE_DATE) {
+      switch (T.VarOffset) {
+        case 0:  if (IsSet) {
+            Time.Year = (UINT16)X;
+          } else {
+            X = Time.Year;
+          }
+
+          break;
+        case 2:  if (IsSet) {
+            Time.Month = (UINT8)X;
+          } else {
+            X = Time.Month;
+          }
+
+          break;
+        case 3:  if (IsSet) {
+            Time.Day = (UINT8)X;
+          } else {
+            X = Time.Day;
+          }
+
+          break;
+        default: return EFI_INVALID_PARAMETER;
+      }
+    } else {
+      switch (T.VarOffset) {
+        case 0:  if (IsSet) {
+            Time.Hour = (UINT8)X;
+          } else {
+            X = Time.Hour;
+          }
+
+          break;
+        case 1:  if (IsSet) {
+            Time.Minute = (UINT8)X;
+          } else {
+            X = Time.Minute;
+          }
+
+          break;
+        case 2:  if (IsSet) {
+            Time.Second = (UINT8)X;
+          } else {
+            X = Time.Second;
+          }
+
+          break;
+        default: return EFI_INVALID_PARAMETER;
+      }
+    }
+
+    if (IsSet) {
+      return gRT->SetTime (&Time);
+    }
+
+    ZeroMem (Value, sizeof (*Value));
+    FbSetU64 (Value, ((G->VarStoreType == EFI_IFR_TYPE_DATE) && (T.VarOffset == 0)) ? EFI_IFR_TYPE_NUM_SIZE_16 : EFI_IFR_TYPE_NUM_SIZE_8, X);
+    return EFI_SUCCESS;
+  }
+
+  T.Storage = FbFindStorage (FormSet, T.VarStoreId);
+  if (T.Storage == NULL) {
+    return EFI_NOT_FOUND;
+  }
+
+  switch (G->VarStoreType) {
+    case EFI_IFR_TYPE_NUM_SIZE_8:
+    case EFI_IFR_TYPE_NUM_SIZE_16:
+    case EFI_IFR_TYPE_NUM_SIZE_32:
+    case EFI_IFR_TYPE_NUM_SIZE_64:
+      T.Op = EFI_IFR_NUMERIC_OP;
+      break;
+    case EFI_IFR_TYPE_BOOLEAN:
+      T.Op = EFI_IFR_CHECKBOX_OP;
+      break;
+    case EFI_IFR_TYPE_DATE:
+      T.Op = EFI_IFR_DATE_OP;
+      break;
+    case EFI_IFR_TYPE_TIME:
+      T.Op = EFI_IFR_TIME_OP;
+      break;
+    case EFI_IFR_TYPE_STRING:
+      // Only name/value storages carry a self-delimited string.
+      if (T.Storage->Type != FbStorageNameValue) {
+        return EFI_UNSUPPORTED;
+      }
+
+      T.Op      = EFI_IFR_STRING_OP;
+      T.MaxSize = 0xFF;
+      T.Width   = 0x1FE;
+      break;
+    default:
+      return EFI_UNSUPPORTED;
+  }
+
+  if (((T.Storage->Type == FbStorageBuffer) || (T.Storage->Type == FbStorageEfiBuffer)) &&
+      ((UINTN)T.VarOffset + T.Width > T.Storage->Size))
+  {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (!IsSet) {
+    Status = FbGetQuestionValue (FormSet, &T);
+    if (EFI_ERROR (Status)) {
+      FbFreeValue (&T.Value);
+      return Status;
+    }
+
+    CopyMem (Value, &T.Value, sizeof (*Value));      // takes the buffer
+    return EFI_SUCCESS;
+  }
+
+  // SET: normalize the value to the storage type.
+  ZeroMem (&V, sizeof (V));
+  if (T.Op == EFI_IFR_STRING_OP) {
+    if (Value->Type != EFI_IFR_TYPE_STRING) {
+      return EFI_UNSUPPORTED;
+    }
+
+    CopyValue (&V, Value);
+    if (V.Buffer == NULL) {
+      CHAR16  *Str = FbGetString (FormSet, Value->Value.string);
+      if (Str == NULL) {
+        return EFI_NOT_FOUND;
+      }
+
+      SetOwnedString (&V, Str);
+    }
+  } else if ((T.Op == EFI_IFR_DATE_OP) || (T.Op == EFI_IFR_TIME_OP)) {
+    if (Value->Type != G->VarStoreType) {
+      return EFI_UNSUPPORTED;
+    }
+
+    CopyMem (&V, Value, sizeof (V));
+    V.Buffer    = NULL;
+    V.BufferLen = 0;
+  } else if (IsNum (Value) || (Value->Type == EFI_IFR_TYPE_BOOLEAN)) {
+    FbSetU64 (&V, G->VarStoreType, FbValueToU64 (Value));
+  } else {
+    return EFI_UNSUPPORTED;
+  }
+
+  Status = FbSetQuestionValue (FormSet, &T, &V);
+  FbFreeValue (&V);
+  FbFreeValue (&T.Value);
+  if (!EFI_ERROR (Status)) {
+    RefreshStorageQuestions (FormSet, T.Storage);
+  }
+
+  return Status;
+}
+
+STATIC
+BOOLEAN
+SameDevicePath (
+  IN EFI_DEVICE_PATH_PROTOCOL  *A,
+  IN EFI_DEVICE_PATH_PROTOCOL  *B
+  )
+{
+  UINTN  Sa;
+
+  if ((A == NULL) || (B == NULL)) {
+    return FALSE;
+  }
+
+  Sa = GetDevicePathSize (A);
+  return (BOOLEAN)((Sa == GetDevicePathSize (B)) && (CompareMem (A, B, Sa) == 0));
+}
+
+/**
+  EFI_IFR_QUESTION_REF3 with a device path and/or formset GUID: the value of
+  a question of another formset, identified by the device path of the driver
+  that published it and/or by its formset GUID. Formsets of the running
+  session are used first (they hold edited values); otherwise the formset
+  is parsed from the HII database for this one read.
+**/
+STATIC
+EFI_STATUS
+ForeignQuestionValue (
+  IN  FB_FORMSET                *FormSet,
+  IN  EFI_DEVICE_PATH_PROTOCOL  *DevicePath OPTIONAL,
+  IN  EFI_GUID                  *Guid OPTIONAL,
+  IN  EFI_QUESTION_ID           Id,
+  OUT EFI_HII_VALUE             *V
+  )
+{
+  LIST_ENTRY                *L;
+  FB_FORMSET                *Fs;
+  FB_STATEMENT              *Q;
+  EFI_HII_HANDLE            *Handles;
+  EFI_HANDLE                Driver;
+  EFI_DEVICE_PATH_PROTOCOL  *Dp;
+  EFI_STATUS                Status;
+  UINTN                     I;
+
+  if (gFbSession != NULL) {
+    for (L = GetFirstNode (&gFbSession->FormSets); !IsNull (&gFbSession->FormSets, L); L = GetNextNode (&gFbSession->FormSets, L)) {
+      Fs = FB_FORMSET_FROM_LINK (L);
+      if (((DevicePath == NULL) || SameDevicePath (Fs->DevicePath, DevicePath)) &&
+          ((Guid == NULL) || CompareGuid (&Fs->Guid, Guid)))
+      {
+        Q = FbFindQuestion (Fs, Id);
+        if (Q != NULL) {
+          if (!Q->ValueValid) {
+            FbGetQuestionValue (Fs, Q);
+          }
+
+          if (!Q->ValueValid) {
+            return EFI_NOT_READY;
+          }
+
+          CopyValue (V, &Q->Value);
+          return EFI_SUCCESS;
+        }
+      }
+    }
+  }
+
+  Handles = HiiGetHiiHandles (NULL);
+  if (Handles == NULL) {
+    return EFI_NOT_FOUND;
+  }
+
+  Status = EFI_NOT_FOUND;
+  for (I = 0; Handles[I] != NULL && Status == EFI_NOT_FOUND; I++) {
+    if ((FormSet != NULL) && (Handles[I] == FormSet->HiiHandle) && (DevicePath == NULL) && (Guid == NULL)) {
+      continue;
+    }
+
+    if (DevicePath != NULL) {
+      Driver = NULL;
+      if (EFI_ERROR (gFbHiiDatabase->GetPackageListHandle (gFbHiiDatabase, Handles[I], &Driver)) || (Driver == NULL) ||
+          EFI_ERROR (gBS->HandleProtocol (Driver, &gEfiDevicePathProtocolGuid, (VOID **)&Dp)) ||
+          !SameDevicePath (Dp, DevicePath))
+      {
+        continue;
+      }
+    }
+
+    if (EFI_ERROR (FbParseFormSet (Handles[I], Guid, &Fs))) {
+      continue;
+    }
+
+    Q = FbFindQuestion (Fs, Id);
+    if (Q != NULL) {
+      FbGetQuestionValue (Fs, Q);
+      if (Q->ValueValid) {
+        CopyValue (V, &Q->Value);
+        Status = EFI_SUCCESS;
+      } else {
+        Status = EFI_NOT_READY;
+      }
+    }
+
+    FbFreeFormSet (Fs);
+  }
+
+  FreePool (Handles);
+  return Status;
+}
+
+STATIC
 UINT64
 Arith (
   IN  UINT8    Op,
@@ -449,7 +1026,9 @@ EvalRange (
   CHAR16         *Sb;
   UINTN          I;
   UINT64         X;
+  UINT8          *Next;
 
+  Next = NULL;
   ZeroMem (Result, sizeof (*Result));
   Result->Type = EFI_IFR_TYPE_UNDEFINED;
   if ((Depth > 8) || (P == NULL) || (P >= End)) {
@@ -596,8 +1175,57 @@ EvalRange (
         break;
       case EFI_IFR_QUESTION_REF2_OP:
       case EFI_IFR_QUESTION_REF3_OP:
-        if ((Op == EFI_IFR_QUESTION_REF3_OP) && (OPLEN (P) > sizeof (EFI_IFR_QUESTION_REF3))) {
-          Status = EFI_UNSUPPORTED;       // device path / guid forms
+        if ((Op == EFI_IFR_QUESTION_REF3_OP) && (OPLEN (P) >= sizeof (EFI_IFR_QUESTION_REF3_2))) {
+          // Device path and/or formset GUID forms.
+          EFI_STRING_ID             DpId;
+          EFI_GUID                  *Guid;
+          CHAR16                    *DpText;
+          EFI_DEVICE_PATH_PROTOCOL  *Dp;
+
+          DpId = ReadUnaligned16 (&((EFI_IFR_QUESTION_REF3_2 *)P)->DevicePath);
+          Guid = NULL;
+          if ((OPLEN (P) >= sizeof (EFI_IFR_QUESTION_REF3_3)) && !IsZeroGuid (&((EFI_IFR_QUESTION_REF3_3 *)P)->Guid)) {
+            Guid = &((EFI_IFR_QUESTION_REF3_3 *)P)->Guid;
+          }
+
+          Pop (S, &A);
+          if (!IsNum (&A) || (FbValueToU64 (&A) > 0xFFFF)) {
+            FbFreeValue (&A);
+            PushUndefined (S);
+            break;
+          }
+
+          Dp = NULL;
+          if (DpId != 0) {
+            DpText = FbGetString (FormSet, DpId);
+            Dp     = ((DpText != NULL) && (DpText[0] != 0)) ? ConvertTextToDevicePath (DpText) : NULL;
+            if (DpText != NULL) {
+              FreePool (DpText);
+            }
+
+            if (Dp == NULL) {
+              PushUndefined (S);
+              break;
+            }
+          }
+
+          if ((Dp == NULL) && (Guid == NULL)) {
+            Status = QuestionValue (FormSet, (EFI_QUESTION_ID)FbValueToU64 (&A), &R);
+          } else {
+            Status = ForeignQuestionValue (FormSet, Dp, Guid, (EFI_QUESTION_ID)FbValueToU64 (&A), &R);
+          }
+
+          if (Dp != NULL) {
+            FreePool (Dp);
+          }
+
+          if (EFI_ERROR (Status)) {
+            Status = EFI_SUCCESS;
+            PushUndefined (S);
+          } else {
+            Push (S, &R);
+          }
+
           break;
         }
 
@@ -886,8 +1514,44 @@ EvalRange (
         break;
       case EFI_IFR_MATCH_OP:
       case EFI_IFR_MATCH2_OP:
-        // Regular expression protocols are optional; treat as unsupported.
-        Status = EFI_UNSUPPORTED;
+        // Operand order as the EDK II reference browser: top = string,
+        // below = pattern.
+        Pop (S, &A);
+        Pop (S, &B);
+        if ((A.Type != EFI_IFR_TYPE_STRING) || (B.Type != EFI_IFR_TYPE_STRING)) {
+          PushUndefined (S);
+        } else if ((Op == EFI_IFR_MATCH2_OP) && (OPLEN (P) < sizeof (EFI_IFR_MATCH2))) {
+          Status = EFI_VOLUME_CORRUPTED;
+        } else {
+          Sa = ValueString (FormSet, &A);
+          Sb = ValueString (FormSet, &B);
+          if ((Sa == NULL) || (Sb == NULL)) {
+            Status = EFI_NOT_FOUND;
+          } else if (Op == EFI_IFR_MATCH_OP) {
+            PushBool (S, MetaiMatch (Sa, Sb, 0));
+          } else {
+            EFI_GUID  Syntax;
+            CopyGuid (&Syntax, &((EFI_IFR_MATCH2 *)P)->SyntaxType);
+            Status = RegexMatch (&Syntax, Sa, Sb, &Ba);
+            if (Status == EFI_UNSUPPORTED) {
+              Status = EFI_SUCCESS;           // no engine for this syntax
+              PushUndefined (S);
+            } else if (!EFI_ERROR (Status)) {
+              PushBool (S, Ba);
+            }
+          }
+
+          if (Sa != NULL) {
+            FreePool (Sa);
+          }
+
+          if (Sb != NULL) {
+            FreePool (Sb);
+          }
+        }
+
+        FbFreeValue (&A);
+        FbFreeValue (&B);
         break;
 
       //
@@ -966,11 +1630,181 @@ EvalRange (
         FbFreeValue (&B);
         break;
       case EFI_IFR_TOKEN_OP:
+        Pop (S, &C);      // index of the token
+        Pop (S, &B);      // delimiter
+        Pop (S, &A);      // string
+        if (!IsNum (&C) || (A.Type != EFI_IFR_TYPE_STRING) || (B.Type != EFI_IFR_TYPE_STRING)) {
+          PushUndefined (S);
+        } else {
+          Sa = ValueString (FormSet, &A);
+          Sb = ValueString (FormSet, &B);
+          if ((Sa == NULL) || (Sb == NULL)) {
+            Status = EFI_NOT_FOUND;
+          } else {
+            CHAR16  *Sub = Sa;
+            CHAR16  *Hit;
+            X = FbValueToU64 (&C);
+            while ((X > 0) && (Sub != NULL)) {
+              Sub = StrStr (Sub, Sb);
+              if (Sub != NULL) {
+                Sub += StrLen (Sb);
+              }
+
+              X--;
+            }
+
+            if (Sub == NULL) {
+              Sub = L"";
+            } else if ((Sb[0] != 0) && ((Hit = StrStr (Sub, Sb)) != NULL)) {
+              *Hit = 0;
+            } else if (Sb[0] == 0) {
+              Sub = L"";          // empty delimiter: empty tokens
+            }
+
+            Sub = AllocateCopyPool (StrSize (Sub), Sub);
+            if (Sub == NULL) {
+              Status = EFI_OUT_OF_RESOURCES;
+            } else {
+              SetOwnedString (&R, Sub);
+              Push (S, &R);
+            }
+          }
+
+          if (Sa != NULL) {
+            FreePool (Sa);
+          }
+
+          if (Sb != NULL) {
+            FreePool (Sb);
+          }
+        }
+
+        FbFreeValue (&A);
+        FbFreeValue (&B);
+        break;
+
       case EFI_IFR_SPAN_OP:
+        Pop (S, &C);      // start index
+        Pop (S, &B);      // charset: pairs of low/high characters
+        Pop (S, &A);      // string
+        if ((OPLEN (P) < sizeof (EFI_IFR_SPAN)) || !IsNum (&C) || (A.Type != EFI_IFR_TYPE_STRING) || (B.Type != EFI_IFR_TYPE_STRING)) {
+          PushUndefined (S);
+        } else {
+          Sa = ValueString (FormSet, &A);
+          Sb = ValueString (FormSet, &B);
+          if ((Sa == NULL) || (Sb == NULL)) {
+            Status = EFI_NOT_FOUND;
+          } else if (FbValueToU64 (&C) >= StrLen (Sa)) {
+            PushUndefined (S);
+          } else {
+            UINT8    Flags = ((EFI_IFR_SPAN *)P)->Flags;
+            CHAR16   *Ch   = Sa + (UINTN)FbValueToU64 (&C);
+            BOOLEAN  Found = FALSE;
+            BOOLEAN  In;
+            while ((*Ch != 0) && !Found) {
+              In = FALSE;
+              for (I = 0; (Sb[I] != 0) && (Sb[I + 1] != 0); I += 2) {
+                if ((*Ch >= Sb[I]) && (*Ch <= Sb[I + 1])) {
+                  In = TRUE;
+                  break;
+                }
+              }
+
+              Found = (Flags == EFI_IFR_FLAGS_FIRST_MATCHING) ? In : (BOOLEAN) !In;
+              if (!Found) {
+                Ch++;
+              }
+            }
+
+            PushU64 (S, EFI_IFR_TYPE_NUM_SIZE_64, (UINT64)(Ch - Sa));
+          }
+
+          if (Sa != NULL) {
+            FreePool (Sa);
+          }
+
+          if (Sb != NULL) {
+            FreePool (Sb);
+          }
+        }
+
+        FbFreeValue (&A);
+        FbFreeValue (&B);
+        break;
+
       case EFI_IFR_MAP_OP:
+        // Pairs of (match expression, result expression) in the MAP scope;
+        // the first match whose value equals the operand gives the result.
+        Pop (S, &A);
+        {
+          UINT8          *MapEnd;
+          UINT8          *Q;
+          UINT8          *E1;
+          UINT8          *E2;
+          EFI_HII_VALUE  M;
+          BOOLEAN        Done;
+
+          MapEnd = SubExprEnd (P, End);
+          if ((MapEnd == NULL) || !HDR (P)->Scope) {
+            Status = EFI_VOLUME_CORRUPTED;
+            FbFreeValue (&A);
+            break;
+          }
+
+          Done = FALSE;
+          Q    = P + OPLEN (P);
+          while (!Done && !EFI_ERROR (Status) && (Q < MapEnd) && (HDR (Q)->OpCode != EFI_IFR_END_OP)) {
+            E1 = SubExprEnd (Q, MapEnd);
+            E2 = (E1 != NULL) ? SubExprEnd (E1, MapEnd) : NULL;
+            if ((E2 == NULL) || (HDR (E1)->OpCode == EFI_IFR_END_OP)) {
+              Status = EFI_VOLUME_CORRUPTED;
+              break;
+            }
+
+            Status = EvalRange (FormSet, Form, This, Q, E1, Depth + 1, &M);
+            if (EFI_ERROR (Status)) {
+              break;
+            }
+
+            I = (UINTN)FbCompareValue (&A, &M, &Ok);
+            FbFreeValue (&M);
+            if (Ok && (I == 0)) {
+              Status = EvalRange (FormSet, Form, This, E1, E2, Depth + 1, &R);
+              if (!EFI_ERROR (Status)) {
+                Push (S, &R);
+              }
+
+              Done = TRUE;
+            }
+
+            Q = E2;
+          }
+
+          if (!Done && !EFI_ERROR (Status)) {
+            PushUndefined (S);      // no match
+          }
+
+          Next = MapEnd;
+        }
+
+        FbFreeValue (&A);
+        break;
+
       case EFI_IFR_GET_OP:
+        Status = VarStoreAccess (FormSet, P, FALSE, &R);
+        if (EFI_ERROR (Status)) {
+          Status = EFI_SUCCESS;
+          PushUndefined (S);
+        } else {
+          Push (S, &R);
+        }
+
+        break;
+
       case EFI_IFR_SET_OP:
-        Status = EFI_UNSUPPORTED;
+        Pop (S, &A);
+        PushBool (S, (BOOLEAN) !EFI_ERROR (VarStoreAccess (FormSet, P, TRUE, &A)));
+        FbFreeValue (&A);
         break;
 
       case EFI_IFR_END_OP:
@@ -981,7 +1815,8 @@ EvalRange (
         break;
     }
 
-    P += OPLEN (P);
+    P    = (Next != NULL) ? Next : P + OPLEN (P);
+    Next = NULL;
   }
 
   if (!EFI_ERROR (Status) && !S->Err && (S->N == 1)) {
