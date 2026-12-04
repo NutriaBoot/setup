@@ -74,6 +74,7 @@ STATIC UINT32              mHeldKeys;       ///< actions whose source is held (b
 STATIC BOOLEAN             mActive = TRUE;
 STATIC BOOLEAN             mJoined;
 STATIC UINT64              mTouchStart;     ///< ms since first absolute pointer seen
+STATIC BOOLEAN             mTouchDone;      ///< touch window over: never read pointers again
 STATIC UINT64              mNow;            ///< ms since start
 
 //
@@ -365,7 +366,13 @@ TouchState (
   EFI_ABSOLUTE_POINTER_STATE     St;
   UINTN                          I;
 
-  if (PcdGet32 (PcdBootTriggerTouchWindowMs) == 0) {
+  UINTN                          N;
+  VOID                           *Dp;
+
+  // Pointer states are consumed by GetState, so stop reading for good once
+  // the window is over or a trigger fired: the Boot Menu / Setup that opens
+  // next must see every touch event itself.
+  if ((PcdGet32 (PcdBootTriggerTouchWindowMs) == 0) || mTouchDone) {
     return 0;
   }
 
@@ -380,6 +387,17 @@ TouchState (
       Handles = NULL;
       Count   = 0;
     }
+
+    // Only physical devices (with a device path): the console splitter's
+    // virtual pointer exists before any touch device is connected and
+    // would start the window too early (and double-read the device).
+    for (I = 0, N = 0; I < Count; I++) {
+      if (!EFI_ERROR (gBS->HandleProtocol (Handles[I], &gEfiDevicePathProtocolGuid, &Dp))) {
+        Handles[N++] = Handles[I];
+      }
+    }
+
+    Count = N;
   }
 
   if (Count == 0) {
@@ -388,9 +406,12 @@ TouchState (
 
   if (mTouchStart == 0) {
     mTouchStart = MAX (mNow, 1);
+    DEBUG ((DEBUG_INFO, "BootTrigger: touch window opens (%d device(s))\n", Count));
   }
 
   if (mNow - mTouchStart > PcdGet32 (PcdBootTriggerTouchWindowMs)) {
+    DEBUG ((DEBUG_INFO, "BootTrigger: touch window closed\n"));
+    mTouchDone = TRUE;
     return 0;
   }
 
@@ -401,6 +422,7 @@ TouchState (
 
     if (!EFI_ERROR (Ap->GetState (Ap, &St))) {
       Down = (BOOLEAN)((St.ActiveButtons & EFI_ABSP_TouchActive) != 0);
+      DEBUG ((DEBUG_VERBOSE, "BootTrigger: touch %d\n", Down));
     }
   }
 
@@ -440,7 +462,8 @@ Poll (
     if ((Map[I].Source != 0) && ((Src & Map[I].Source) == Map[I].Source)) {
       Held |= 1u << Map[I].Action;
       if ((mFired & (1u << I)) == 0) {
-        mFired |= 1u << I;
+        mFired    |= 1u << I;
+        mTouchDone = TRUE;       // a boot UI is about to take the pointer
         DeliverAction (Map[I].Action);
       }
     } else {

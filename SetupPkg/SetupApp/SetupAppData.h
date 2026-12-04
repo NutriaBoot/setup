@@ -15,9 +15,14 @@
 #pragma pack(1)
 typedef struct {
   UINT16    Timeout;
-  UINT16    Reserved;
+  UINT8     Language;                        ///< index + 1 into PlatformLangCodes
+  UINT8     Reserved;
   UINT32    BootOrder[SETUP_APP_MAX_BOOT];   ///< Boot#### number + 1, 0 terminated
 } SETUP_APP_CONFIG;
+
+#define LABEL_MAIN_START  0x1004
+#define LABEL_MAIN_END    0x1005
+#define KEY_LANGUAGE      0x2011
 #pragma pack()
 
 #define FORM_ROOT      1

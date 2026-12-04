@@ -40,3 +40,5 @@
 #string STR_DISCARD_HELP       #language en-US "Discard all unsaved changes."
 #string STR_DEFAULTS           #language en-US "Restore Defaults"
 #string STR_DEFAULTS_HELP      #language en-US "Load the default value of every setting."
+#string STR_LANGUAGE           #language en-US "Language"
+#string STR_LANGUAGE_HELP      #language en-US "Language of the setup screens."

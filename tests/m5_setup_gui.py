@@ -34,8 +34,9 @@ def touch_boot_screen_until(text, timeout=30):
 
 
 try:
-    m.wait_log("SETUPTEST boot ", 1)
-    touch_boot_screen_until("Enter Setup")
+    # Touch from power-on: the trigger window opens when the touch device
+    # appears, which can be before the test driver's boot log line.
+    touch_boot_screen_until("Enter Setup", timeout=60)
     time.sleep(1.5)                           # let the menu settle after the trigger taps
     m.q.screenshot(out / "shots" / "01-boot-menu.png")
     print("  ok: touch on the boot screen opened the Boot Menu")

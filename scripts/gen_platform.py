@@ -156,6 +156,9 @@ def main():
         tail.append("!include VirtualKeyboardPkg/VirtualKeyboardPkgLibs.dsc.inc")
     tail.append("\n[PcdsFixedAtBuild]")
     tail.append('  gSetupPkgTokenSpaceGuid.PcdSetupAppBootDescription|L"EFI Firmware Setup"')
+    if a.lang == "EN_JA":
+        tail.append('  gEfiMdePkgTokenSpaceGuid.PcdUefiVariableDefaultPlatformLangCodes|"en-US;ja-JP"')
+        tail.append('  gEfiMdePkgTokenSpaceGuid.PcdUefiVariableDefaultLangCodes|"engjpn"')
     if a.test:
         # Button BIT0 (e.g. volume down) -> Boot Menu, BIT1 (volume up) -> Setup,
         # touch on the boot screen -> Boot Menu (tablet builds).

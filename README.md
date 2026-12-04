@@ -1,33 +1,83 @@
 # edk2-setup (SetupPkg)
 
-Generic UEFI Setup Utility for upstream EDK II: an independent HII Form Browser,
-Setup front end, Boot Menu and boot triggers. Builds as an external package via
-`PACKAGES_PATH`; upstream EDK II is **not modified**.
+Generic UEFI Setup Utility for upstream EDK II: an independent HII Form
+Browser, Setup front end, Boot Menu and boot triggers. Integrated as an
+external package through `PACKAGES_PATH`; **upstream EDK II is not modified**
+(not even platform files: a derived platform DSC/FDF is generated).
 
-The UI is selected at build time and only the selected one is linked in:
-
-| Build | UI library | Extra |
+| Build | UI | Extra |
 | --- | --- | --- |
-| `SETUP_UI=TUI` (PC) | [edk2-tui](../edk2-tui) `TuiPkg` | — |
-| `SETUP_UI=GUI` (Tablet) | [edk2-gui](../edk2-gui) `GuiPkg` | [edk2-virtual-keyboard](../edk2-virtual-keyboard) |
+| `SETUP_UI=TUI` (PC) | [edk2-tui](https://github.com/mouseos/edk2-tui) `TuiPkg`: Aptio-like text UI, keyboard only, works on serial consoles | — |
+| `SETUP_UI=GUI` (Tablet) | [edk2-gui](https://github.com/mouseos/edk2-gui) `GuiPkg`: Surface-like touch UI | [edk2-virtual-keyboard](https://github.com/mouseos/edk2-virtual-keyboard) |
 
-## Layout
+Only the selected UI (code, libraries, fonts) is linked in.
+`SETUP_LANG=EN` or `EN_JA` selects the UI languages (one UNI file per language).
 
-| Path | Contents |
+## Components
+
+| Path | What |
 | --- | --- |
-| `edk2/` | upstream EDK II, pinned (git submodule, `edk2-stable202611`) |
-| `SetupPkg/` | Form Browser, Setup app, Boot Menu, boot triggers |
-| `scripts/` | build / platform generation / QEMU harness |
+| `SetupPkg/FormBrowserDxe` | Independent Form Browser. Produces `EFI_FORM_BROWSER2_PROTOCOL` (SendForm, BrowserCallback), `EFI_HII_POPUP_PROTOCOL` and the EDK II browser extension protocols. Replaces SetupBrowserDxe + DisplayEngineDxe; does not need `EDKII_FORM_DISPLAY_ENGINE_PROTOCOL`. |
+| `SetupPkg/Include/Library/SetupUiLib.h` | Boundary between engine (HII semantics) and UI (rendering only) |
+| `SetupPkg/Library/SetupUiTuiLib`, `SetupUiGuiLib` | The two UI instances |
+| `SetupPkg/Library/SetupLangLib` | Localized UI strings (`Lang/<lang>.uni`); EN_JA also registers Japanese console glyphs |
+| `SetupPkg/SetupApp` | Setup front end (replaces UiApp): Main (system info, date/time, language), Advanced (every platform-setup formset), Boot (BootOrder, timeout, boot once), Save & Exit |
+| `SetupPkg/BootMenuApp` | One-time boot menu (replaces BootManagerMenuApp); BootOrder is never changed |
+| `SetupPkg/BootTriggerDxe` | Setup/Boot Menu keys (Key####, default F2/F12) and platform buttons / boot-screen touch as triggers (`BootTriggerPlatformLib`, `PcdBootTriggerMap`) |
+| `SetupPkg/Test/SetupTestDxe` | HII test driver used by the acceptance tests |
+| `scripts/` | build, platform generation, QEMU harness, measurements |
 | `tests/` | QEMU acceptance tests |
+
+### Form Browser coverage
+
+IFR: formset/form/form-map, goto (REF1-5, other formsets, device path),
+subtitle, text, action, reset button, checkbox, oneof, numeric (incl. EDK II
+bit fields), string, password (driver callback protocol), orderedlist, date,
+time; suppressif, grayoutif, disableif, default (constant, expression,
+option/checkbox flags, callback), value, rule, inconsistentif, nosubmitif,
+warningif, refresh; varstore (buffer), efivarstore, name/value.
+Expressions: constants, question references, equality lists, logic,
+comparison, arithmetic, bitwise, conditional, string ops (catenate, mid,
+find, length, to-lower/upper/string/uint/boolean), rule-ref, security.
+
+Not supported (shown read-only and marked, never saved by guess): `match`,
+`match2`, `map`, `span`, `token`, `get`/`set`, question-ref3 with device
+path/GUID, the pre-UEFI-2.3.1 per-question EFI variable storage. A formset
+with parse errors is never saved.
+
+Saving reports each storage that failed; the others are still saved.
 
 ## Build (WSL / Linux)
 
 ```sh
-git clone --recursive <this repo>   # plus sibling edk2-tui, edk2-gui, edk2-virtual-keyboard
-scripts/build.sh OvmfPkg/OvmfPkgX64.dsc X64 DEBUG     # unmodified upstream baseline
+git clone --recursive https://github.com/mouseos/edk2-setup
+git clone https://github.com/mouseos/edk2-tui
+git clone https://github.com/mouseos/edk2-gui
+git clone https://github.com/mouseos/edk2-virtual-keyboard
+cd edk2-setup
+scripts/build-platform.sh ovmf-x64 TUI DEBUG            # PC
+scripts/build-platform.sh ovmf-x64 GUI DEBUG --lang EN_JA   # tablet
+scripts/build-platform.sh armvirt-aarch64 TUI DEBUG
 ```
 
-Build output goes to `$EDK2_UI_WORKSPACE` (default `~/.cache/edk2-ui-ws`).
+`--test` adds DriverSample, SetupTestDxe and QEMU trigger buttons.
+Upstream is pinned by the `edk2` submodule (edk2-stable202611).
+
+## Tests (QEMU, Windows host + WSL build)
+
+| Test | Milestone |
+| --- | --- |
+| `tests/m0_boot.py` | upstream OVMF unmodified boots |
+| `edk2-tui/tests/m2_tui_sample.py` | TuiPkg sample, keyboard only |
+| `tests/m3_form_browser.py` | edit, validate, save, reboot, discard |
+| `tests/m4_boot_menu.py` | F12 menu, boot once (BootOrder unchanged), Setup round trip, BootOrder edit |
+| `edk2-gui/tests/m5_gui_sample.py`, `tests/m5_setup_gui.py` | GUI by touch only |
+| `edk2-virtual-keyboard/tests/m6_vk.py` | on-screen keyboard in the UEFI Shell |
+| `tests/m7_tablet.py` | buttons / touch open Boot Menu and Setup; strings and passwords with the on-screen keyboard |
+| `tests/m8_hii.py` | HII compatibility (callbacks, password, dynamic forms, varstores, save failure, defaults, DriverSample) |
+| `tests/m9_arch.py` | AArch64 (ArmVirtQemu) |
+| `tests/lang_check.py`, `tests/lang_check_gui.py` | Main > Language switches the UI to Japanese (EN_JA builds) |
+| `scripts/measure.sh` + `scripts/size_report.py`, `tests/m10_ram.py` | RELEASE size and RAM; results in [docs/measurements.md](docs/measurements.md) |
 
 ## License
 

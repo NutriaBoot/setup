@@ -40,3 +40,5 @@
 #string STR_DISCARD_HELP       #language ja-JP "保存していない変更をすべて破棄します。"
 #string STR_DEFAULTS           #language ja-JP "既定値に戻す"
 #string STR_DEFAULTS_HELP      #language ja-JP "すべての設定を既定値に戻します。"
+#string STR_LANGUAGE           #language ja-JP "言語"
+#string STR_LANGUAGE_HELP      #language ja-JP "セットアップ画面の言語です。"

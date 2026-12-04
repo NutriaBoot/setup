@@ -13,11 +13,14 @@
   VERSION_STRING = 1.0
   LIBRARY_CLASS  = SetupLangLib|DXE_DRIVER UEFI_APPLICATION UEFI_DRIVER
   DESTRUCTOR     = SetupLangLibDestructor
+  CONSTRUCTOR    = SetupLangJaFontConstructor
 
 [Sources]
   SetupLangLib.c
   Lang/en-US.uni
   Lang/ja-JP.uni
+  FontJa.c
+  FontRegisterJa.c
 
 [Packages]
   MdePkg/MdePkg.dec

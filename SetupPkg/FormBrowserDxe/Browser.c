@@ -1603,6 +1603,50 @@ ConfirmExit (
   return FALSE;
 }
 
+/**
+  Free conventional memory in pages (for the M10 RAM measurement log).
+**/
+STATIC
+UINT64
+FbFreeMemoryPages (
+  VOID
+  )
+{
+  EFI_MEMORY_DESCRIPTOR  *Map;
+  EFI_MEMORY_DESCRIPTOR  *D;
+  UINTN                  Size;
+  UINTN                  Key;
+  UINTN                  DescSize;
+  UINT32                 DescVer;
+  UINT64                 Free;
+
+  Size = 0;
+  Map  = NULL;
+  if (gBS->GetMemoryMap (&Size, Map, &Key, &DescSize, &DescVer) != EFI_BUFFER_TOO_SMALL) {
+    return 0;
+  }
+
+  Size += 8 * DescSize;
+  Map   = AllocatePool (Size);
+  if ((Map == NULL) || EFI_ERROR (gBS->GetMemoryMap (&Size, Map, &Key, &DescSize, &DescVer))) {
+    if (Map != NULL) {
+      FreePool (Map);
+    }
+
+    return 0;
+  }
+
+  Free = 0;
+  for (D = Map; (UINT8 *)D < (UINT8 *)Map + Size; D = (EFI_MEMORY_DESCRIPTOR *)((UINT8 *)D + DescSize)) {
+    if (D->Type == EfiConventionalMemory) {
+      Free += D->NumberOfPages;
+    }
+  }
+
+  FreePool (Map);
+  return Free;
+}
+
 //
 // ---------------------------------------------------------------- session
 //
@@ -1627,9 +1671,13 @@ FbRunSession (
   UINTN        Start;
   LIST_ENTRY   *L;
   BOOLEAN      OwnUi;
+  UINT64       FreeAtStart;
+  BOOLEAN      MemLogged;
 
   // Nested SendForm (from a callback) gets its own session on the same UI.
-  Saved     = gFbSession;
+  FreeAtStart = FbFreeMemoryPages ();
+  MemLogged   = FALSE;
+  Saved       = gFbSession;
   SavedView = mView;
   ZeroMem (&Session, sizeof (Session));
   InitializeListHead (&Session.FormSets);
@@ -1711,6 +1759,13 @@ FbRunSession (
     }
 
     BuildPage (&Page, &RefreshMs);
+    if (!MemLogged) {
+      // RAM used by the browser session (model + UI) once the first page is built.
+      MemLogged = TRUE;
+      DEBUG ((DEBUG_ERROR, "FBMEM session pages=%ld\n", (INT64)FreeAtStart - (INT64)FbFreeMemoryPages ()));
+      (VOID)FreeAtStart;
+    }
+
     Status = SetupUiShowPage (Session.Ui, &Page, RefreshMs, &Act);
     if (Session.Notice != NULL) {
       FreePool (Session.Notice);

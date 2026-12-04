@@ -60,6 +60,107 @@ STATIC EFI_BOOT_MANAGER_LOAD_OPTION  *mBoot;
 STATIC UINTN                         mBootCount;
 STATIC BOOLEAN                       *mBootShown;      ///< option editable / shown in the list
 STATIC INTN                          mBootOnce = -1;
+STATIC CHAR8                         mLang[8][16];          ///< PlatformLangCodes entries
+STATIC UINTN                         mLangCount;
+
+/**
+  TRUE if Code is one entry of the ';'-separated List.
+**/
+STATIC
+BOOLEAN
+LangInList (
+  IN CONST CHAR8  *Code,
+  IN CONST CHAR8  *List
+  )
+{
+  UINTN  Len;
+
+  Len = AsciiStrLen (Code);
+  while (List != NULL && *List != 0) {
+    if ((AsciiStrnCmp (List, Code, Len) == 0) && ((List[Len] == 0) || (List[Len] == ';'))) {
+      return TRUE;
+    }
+
+    while (*List != 0 && *List != ';') {
+      List++;
+    }
+
+    if (*List == ';') {
+      List++;
+    }
+  }
+
+  return FALSE;
+}
+
+/**
+  The platform languages (PlatformLangCodes) that the Setup UI was built
+  with (the languages of its string package): the choices of Main > Language.
+**/
+STATIC
+VOID
+LoadLanguages (
+  VOID
+  )
+{
+  CHAR8  *Codes;
+  CHAR8  *Supported;
+  CHAR8  *P;
+  UINTN  N;
+
+  mLangCount = 0;
+  GetEfiGlobalVariable2 (EFI_PLATFORM_LANG_CODES_VARIABLE_NAME, (VOID **)&Codes, NULL);
+  if (Codes == NULL) {
+    return;
+  }
+
+  Supported = HiiGetSupportedLanguages (mHii);
+  for (P = Codes; *P != 0 && mLangCount < ARRAY_SIZE (mLang); ) {
+    for (N = 0; P[N] != 0 && P[N] != ';' && N + 1 < sizeof (mLang[0]); N++) {
+      mLang[mLangCount][N] = P[N];
+    }
+
+    mLang[mLangCount][N] = 0;
+    if ((N > 0) && ((Supported == NULL) || LangInList (mLang[mLangCount], Supported))) {
+      mLangCount++;
+    }
+
+    P += N;
+    while (*P != 0 && *P != ';') {
+      P++;
+    }
+
+    if (*P == ';') {
+      P++;
+    }
+  }
+
+  FreePool (Codes);
+  if (Supported != NULL) {
+    FreePool (Supported);
+  }
+}
+
+STATIC
+CONST CHAR16 *
+LanguageName (
+  IN CONST CHAR8  *Code
+  )
+{
+  if (AsciiStrCmp (Code, "en-US") == 0) {
+    return L"English";
+  }
+
+  if (AsciiStrCmp (Code, "ja-JP") == 0) {
+    return L"\x65E5\x672C\x8A9E";        // 日本語
+  }
+
+  if (AsciiStrCmp (Code, "fr-FR") == 0) {
+    return L"Fran\x00E7" L"ais";
+  }
+
+  return NULL;
+}
 
 //
 // ------------------------------------------------------------ boot options
@@ -146,6 +247,19 @@ ReadConfig (
   ZeroMem (Cfg, sizeof (*Cfg));
   Size = sizeof (Cfg->Timeout);
   gRT->GetVariable (EFI_TIME_OUT_VARIABLE_NAME, &gEfiGlobalVariableGuid, NULL, &Size, &Cfg->Timeout);
+  {
+    CHAR8  *Lang;
+    GetEfiGlobalVariable2 (EFI_PLATFORM_LANG_VARIABLE_NAME, (VOID **)&Lang, NULL);
+    for (I = 0; Lang != NULL && I < mLangCount; I++) {
+      if (AsciiStrCmp (Lang, mLang[I]) == 0) {
+        Cfg->Language = (UINT8)(I + 1);
+      }
+    }
+
+    if (Lang != NULL) {
+      FreePool (Lang);
+    }
+  }
   GetEfiGlobalVariable2 (EFI_BOOT_ORDER_VARIABLE_NAME, (VOID **)&Order, &Size);
   if (Order == NULL) {
     return;
@@ -185,6 +299,19 @@ WriteConfig (
                   );
   if (EFI_ERROR (Status)) {
     return Status;
+  }
+
+  if ((Cfg->Language >= 1) && (Cfg->Language <= mLangCount)) {
+    Status = gRT->SetVariable (
+                    EFI_PLATFORM_LANG_VARIABLE_NAME,
+                    &gEfiGlobalVariableGuid,
+                    EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS | EFI_VARIABLE_NON_VOLATILE,
+                    AsciiStrSize (mLang[Cfg->Language - 1]),
+                    mLang[Cfg->Language - 1]
+                    );
+    if (EFI_ERROR (Status)) {
+      return Status;
+    }
   }
 
   GetEfiGlobalVariable2 (EFI_BOOT_ORDER_VARIABLE_NAME, (VOID **)&Old, &Size);
@@ -653,6 +780,51 @@ BuildMain (
   }
 
   HiiSetString (mHii, STRING_TOKEN (STR_UEFI_VER_VAL), Buf, NULL);
+
+  // Language selection (only when there is a choice).
+  if (mLangCount > 1) {
+    VOID           *Start;
+    VOID           *Finish;
+    VOID           *Opts;
+    UINTN          I;
+    CONST CHAR16   *Name;
+    CHAR16         Code[16];
+
+    Start  = HiiAllocateOpCodeHandle ();
+    Finish = HiiAllocateOpCodeHandle ();
+    Opts   = HiiAllocateOpCodeHandle ();
+    if ((Start == NULL) || (Finish == NULL) || (Opts == NULL)) {
+      return;
+    }
+
+    UpdateForm (FORM_MAIN, LABEL_MAIN_START, LABEL_MAIN_END, Start, Finish);
+    for (I = 0; I < mLangCount; I++) {
+      Name = LanguageName (mLang[I]);
+      if (Name == NULL) {
+        AsciiStrToUnicodeStrS (mLang[I], Code, ARRAY_SIZE (Code));
+        Name = Code;
+      }
+
+      HiiCreateOneOfOptionOpCode (Opts, HiiSetString (mHii, 0, (CHAR16 *)Name, NULL), 0, EFI_IFR_TYPE_NUM_SIZE_8, I + 1);
+    }
+
+    HiiCreateOneOfOpCode (
+      Start,
+      KEY_LANGUAGE,
+      VARSTORE_ID_CONFIG,
+      (UINT16)OFFSET_OF (SETUP_APP_CONFIG, Language),
+      STRING_TOKEN (STR_LANGUAGE),
+      STRING_TOKEN (STR_LANGUAGE_HELP),
+      0,
+      EFI_IFR_NUMERIC_SIZE_1,
+      Opts,
+      NULL
+      );
+    HiiUpdateForm (mHii, &gSetupAppFormSetGuid, FORM_MAIN, Start, Finish);
+    HiiFreeOpCodeHandle (Start);
+    HiiFreeOpCodeHandle (Finish);
+    HiiFreeOpCodeHandle (Opts);
+  }
 }
 
 EFI_STATUS
@@ -707,6 +879,7 @@ SetupAppMain (
   }
 
   LoadBootOptions ();
+  LoadLanguages ();
   BuildMain ();
   BuildAdvanced ();
   BuildBoot ();
