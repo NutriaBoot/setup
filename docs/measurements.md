@@ -62,9 +62,10 @@ GUI keeps +408 BS_Data pages (1.6 MiB) for the touch/keyboard drivers.
 ## Notes
 
 - Japanese (SETUP_LANG=EN_JA) adds the generated glyphs: TUI console font
-  7.8 KB (181 wide glyphs), GUI font 157 KiB (295 characters, 3 sizes,
-  uncompressed). Earlier figure ~118 KB was wrong: the generator had stored
-  DejaVu's empty "missing glyph" box for every Japanese character instead of
-  the Droid Sans Fallback glyph (fixed 2026-12-05).
+  7.8 KB (181 wide glyphs, BIZ UDGothic), GUI font 162 KiB (295 characters,
+  3 sizes, BIZ UDPGothic incl. its Latin, uncompressed). Earlier figure
+  ~118 KB was wrong: the generator had stored DejaVu's empty "missing glyph"
+  box for every Japanese character (fixed 2026-12-05; Droid Sans Fallback,
+  whose kanji have Chinese forms, then replaced by BIZ UD Gothic).
 - IA32: all packages compile for IA32; upstream has no pure-IA32 OVMF that
   boots a 32-bit DXE with these drivers, so runtime tests use X64/AArch64.
