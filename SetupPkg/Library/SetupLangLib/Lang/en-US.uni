@@ -55,4 +55,4 @@
 #string STR_INFO_TITLE         #language en-US "Information"
 #string STR_LOAD_FAILED        #language en-US "Settings could not be read; this item is read-only."
 #string STR_BOOT_MENU_KEYS     #language en-US "↑↓:Select  Enter:Boot  ESC:Continue Boot"
-#string STR_COND_ERROR         #language en-US "Locked: the condition of this item could not be evaluated, so it cannot be changed."
+#string STR_COND_ERROR         #language en-US "Read-only. Its firmware condition could not be checked."

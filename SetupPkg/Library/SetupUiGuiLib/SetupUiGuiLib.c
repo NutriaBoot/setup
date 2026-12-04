@@ -186,7 +186,8 @@ OnEvent (
     case GuiEvtFocus:
       It = ItemOf (C, E->Source);
       if (C->Help != NULL) {
-        GuiSetText (C->Help, (It != NULL && It->Help != NULL) ? It->Help : L"");
+        // A row with a note already shows its reason; do not repeat it below.
+        GuiSetText (C->Help, (It != NULL && It->Help != NULL && !It->Error) ? It->Help : L"");
       }
 
       return TRUE;
@@ -416,7 +417,7 @@ MakeRow (
   }
 
   if (It->Error) {
-    R->Base.Flags |= GUI_WF_ERROR;
+    R->Note = It->Help;              // the engine's reason, shown on the row itself
   }
 
   R->Base.Tag = TAG_ITEM + It->Id;
@@ -513,8 +514,8 @@ SetupUiShowPage (
   Header->PrefH = 96;
   GuiAppend (Header, GuiSpacerNew (12, 0));
   if (Page->CanGoBack) {
-    W        = GuiButtonNew (L"\x2190", GuiButtonBack);    // drawn as a round arrow button
-    W->PrefW = 64;
+    W        = GuiButtonNew (L"\x2190", GuiButtonBack);    // drawn arrow, aligned with the item text
+    W->PrefW = 48;
     W->PrefH = 64;
     W->Tag   = TAG_BACK;
     GuiAppend (Header, W);
