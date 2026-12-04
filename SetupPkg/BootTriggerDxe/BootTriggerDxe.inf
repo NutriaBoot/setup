@@ -38,6 +38,7 @@
 [Guids]
   gSetupAppFileGuid
   gEfiGlobalVariableGuid
+  gEfiConsoleInDeviceGuid               ## PRODUCES
 
 [Protocols]
   gEfiSimpleTextInputExProtocolGuid     ## PRODUCES

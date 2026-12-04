@@ -14,6 +14,7 @@ while [ $# -gt 0 ]; do
 done
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+set --
 . "$SCRIPT_DIR/env.sh"
 
 case "$PLAT" in

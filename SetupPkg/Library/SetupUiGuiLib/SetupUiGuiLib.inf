@@ -1,0 +1,34 @@
+## @file
+#  SetupUiLib instance for tablet builds (GuiPkg, Surface-like touch UI).
+#
+#  Copyright (c) 2026, edk2-setup contributors.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010017
+  BASE_NAME      = SetupUiGuiLib
+  FILE_GUID      = 8f3c1a62-7d04-4e9b-b25a-c61e0d93f47a
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 1.0
+  LIBRARY_CLASS  = SetupUiLib|DXE_DRIVER UEFI_APPLICATION UEFI_DRIVER
+
+[Sources]
+  SetupUiGuiLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  SetupPkg/SetupPkg.dec
+  GuiPkg/GuiPkg.dec
+
+[LibraryClasses]
+  GuiLib
+  SetupLangLib
+  BaseLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib
+  PcdLib
+
+[Pcd]
+  gGuiPkgTokenSpaceGuid.PcdGuiRotation

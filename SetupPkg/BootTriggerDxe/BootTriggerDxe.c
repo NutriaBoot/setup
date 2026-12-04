@@ -19,6 +19,7 @@
 #include <Guid/SetupPkgGuids.h>
 #include <Guid/EventGroup.h>
 #include <Guid/GlobalVariable.h>
+#include <Guid/ConsoleInDevice.h>
 #include <Library/UefiRuntimeServicesTableLib.h>
 #include <Protocol/SimpleTextIn.h>
 #include <Protocol/SimpleTextInEx.h>
@@ -71,6 +72,7 @@ STATIC NOTIFY_ENTRY        mNotify[MAX_NOTIFY];
 STATIC UINT32              mFired;          ///< map entries already fired (bit per entry)
 STATIC UINT32              mHeldKeys;       ///< actions whose source is held (bit per action)
 STATIC BOOLEAN             mActive = TRUE;
+STATIC BOOLEAN             mJoined;
 STATIC UINT64              mTouchStart;     ///< ms since first absolute pointer seen
 STATIC UINT64              mNow;            ///< ms since start
 
@@ -423,6 +425,12 @@ Poll (
     return;
   }
 
+  // Join the console input once the console splitter is running, so key
+  // notifications registered on ConIn (BDS hot keys) reach this device.
+  if (!mJoined && (gST->ConsoleInHandle != NULL)) {
+    mJoined = (BOOLEAN) !EFI_ERROR (gBS->ConnectController (mHandle, NULL, NULL, FALSE));
+  }
+
   mNow += POLL_MS;
   Map   = (BOOT_TRIGGER_ENTRY *)PcdGetPtr (PcdBootTriggerMap);
   Count = PcdGetSize (PcdBootTriggerMap) / sizeof (BOOT_TRIGGER_ENTRY);
@@ -678,6 +686,8 @@ BootTriggerDxeEntry (
                 &mInEx,
                 &gEfiSimpleTextInProtocolGuid,
                 &mIn,
+                &gEfiConsoleInDeviceGuid,
+                NULL,
                 NULL
                 );
 }
