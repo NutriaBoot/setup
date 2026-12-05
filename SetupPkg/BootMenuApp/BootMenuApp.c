@@ -56,7 +56,6 @@ BootMenuAppMain (
   UINTN                         OptCount;
   UINTN                         *Map;       ///< menu index -> option index (MAX_UINTN = setup)
   CONST CHAR16                  **Items;
-  CONST CHAR16                  **Help;
   UINTN                         Count;
   UINTN                         I;
   UINTN                         Sel;
@@ -68,8 +67,7 @@ BootMenuAppMain (
   Opt = EfiBootManagerGetLoadOptions (&OptCount, LoadOptionTypeBoot);
   Map   = AllocateZeroPool ((OptCount + 2) * sizeof (UINTN));
   Items = AllocateZeroPool ((OptCount + 2) * sizeof (CHAR16 *));
-  Help  = AllocateZeroPool ((OptCount + 2) * sizeof (CHAR16 *));
-  if ((Map == NULL) || (Items == NULL) || (Help == NULL)) {
+  if ((Map == NULL) || (Items == NULL)) {
     Status = EFI_OUT_OF_RESOURCES;
     goto Done;
   }
@@ -90,14 +88,12 @@ BootMenuAppMain (
 
     Map[Count]   = I;
     Items[Count] = Opt[I].Description;
-    Help[Count]  = SetupStr (SetupStrBootMenuHelp);
     Count++;
   }
 
   if (Setup >= 0) {
     Map[Count]   = MAX_UINTN;
     Items[Count] = SetupStr (SetupStrEnterSetup);
-    Help[Count]  = L"";
     Count++;
   }
 
@@ -114,7 +110,7 @@ BootMenuAppMain (
       break;
     }
 
-    Chosen = SetupUiMenu (Ui, SetupStr (SetupStrBootMenuTitle), Count, Items, Help, SetupStr (SetupStrBootMenuKeys), &Sel);
+    Chosen = SetupUiMenu (Ui, SetupStr (SetupStrBootMenuTitle), Count, Items, NULL, SetupStr (SetupStrBootMenuKeys), &Sel);
     SetupUiClose (Ui);
     if (!Chosen) {
       break;      // Esc: continue the normal boot
@@ -149,10 +145,6 @@ Done:
 
   if (Items != NULL) {
     FreePool ((VOID *)Items);
-  }
-
-  if (Help != NULL) {
-    FreePool ((VOID *)Help);
   }
 
   return Status;

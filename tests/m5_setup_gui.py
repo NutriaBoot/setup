@@ -85,7 +85,7 @@ try:
     t.tap("Save and exit", exact=True)                  # save changes before exit
     # leaving Setup returns to the Boot Menu (launched from there): continue boot
     t.wait_for("Enter Setup", timeout=20)
-    t.tap("Exit", exact=True)
+    t.tap("Continue boot", exact=True)
     expect(m.screen_has("Shell>", timeout=40), "boot continues")
     m.reset()
     v = boot_values(m.wait_log("SETUPTEST boot ", 2)[1])

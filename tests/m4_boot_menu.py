@@ -22,7 +22,7 @@ def enter_boot_menu(m):
     t0 = time.time()
     while time.time() - t0 < 20:
         m.q.key("f12")
-        if m.screen_has("Select a device to boot once", timeout=0.6, shot_on_fail=False):
+        if m.screen_has("Enter:Boot", timeout=0.6, shot_on_fail=False):
             time.sleep(0.5)
             return
     raise TimeoutError("Boot Menu did not open")

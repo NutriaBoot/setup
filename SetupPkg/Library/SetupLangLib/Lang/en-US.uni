@@ -60,3 +60,4 @@
 #string STR_BTN_EXIT_NOSAVE    #language en-US "Exit without saving"
 #string STR_BTN_DISCARD_EXIT   #language en-US "Discard and exit"
 #string STR_BTN_LOAD_DEFAULTS  #language en-US "Load defaults"
+#string STR_BOOT_CONTINUE      #language en-US "Continue boot"

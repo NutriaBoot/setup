@@ -623,11 +623,15 @@ SetupUiMenu (
   Pad        = TuiLabelNew (L"", TuiRoleNormal);
   Pad->PrefH = TUI_SIZE_FILL;
   TuiAppend (Root, Pad);
-  M.HelpView        = TuiTextViewNew (TuiRolePanel);
-  M.HelpView->PrefH = 3;
-  TuiAppend (Root, M.HelpView);
+  if (Help != NULL) {
+    // Only when there is something to say about the entries.
+    M.HelpView        = TuiTextViewNew (TuiRolePanel);
+    M.HelpView->PrefH = 3;
+    TuiAppend (Root, M.HelpView);
+  }
+
   TuiAppend (Root, TuiLabelNew ((Footer != NULL) ? Footer : L"\x2191\x2193:Select  Enter:Boot  ESC:Exit", TuiRoleStatus));
-  if ((Help != NULL) && (*Index < Count) && (Help[*Index] != NULL)) {
+  if ((M.HelpView != NULL) && (*Index < Count) && (Help[*Index] != NULL)) {
     TuiSetText (M.HelpView, Help[*Index]);
   }
 

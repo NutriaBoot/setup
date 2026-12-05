@@ -72,6 +72,7 @@ typedef enum {
   SetupStrBtnExitNoSave,
   SetupStrBtnDiscardExit,
   SetupStrBtnLoadDefaults,
+  SetupStrBootContinue,
   SetupStrMax
 } SETUP_STR_ID;
 

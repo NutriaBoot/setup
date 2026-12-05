@@ -36,6 +36,8 @@ struct _SUI_CONTEXT {
   CHAR16        *StrValue;
   UINTN         *Order;
   BOOLEAN       Done;
+  BOOLEAN       Building;     ///< page being built: its initial focus shows no help
+  CHAR16        *AppTitle;    ///< sidebar title, kept when a tab's own formset title would repeat the tab
   GUI_WIDGET    *LastRoot;
 };
 
@@ -118,6 +120,10 @@ SetupUiClose (
     FreePool (Ctx->Order);
   }
 
+  if (Ctx->AppTitle != NULL) {
+    FreePool (Ctx->AppTitle);
+  }
+
   FreePool (Ctx);
 }
 
@@ -186,8 +192,9 @@ OnEvent (
     case GuiEvtFocus:
       It = ItemOf (C, E->Source);
       if (C->Help != NULL) {
-        // A row with a note already shows its reason; do not repeat it below.
-        GuiSetText (C->Help, (It != NULL && It->Help != NULL && !It->Error) ? It->Help : L"");
+        // Help belongs to the item the user went to, not to the one a page
+        // happens to start on. A row with a note already shows its reason.
+        GuiSetText (C->Help, (!C->Building && It != NULL && It->Help != NULL && !It->Error) ? It->Help : L"");
       }
 
       return TRUE;
@@ -484,7 +491,22 @@ SetupUiShowPage (
   Side        = GuiContainerNew (GuiDirColumn, 0, 0, S->Theme.Color[GuiColSidebar]);
   Side->PrefW = S->Theme.SidebarWidth;
   GuiAppend (Root, Side);
-  W           = GuiLabelNew ((Page->Title != NULL) ? Page->Title : L"", GuiLabelNormal);
+  // Product title. A tab that is a formset of its own carries that formset's
+  // title, which only repeats the tab: keep the title seen before instead.
+  if ((Page->Title != NULL) && (*Page->Title != 0) &&
+      !((Page->TabCount > 0) && (Page->ActiveTab < Page->TabCount) && (Page->Tabs[Page->ActiveTab] != NULL) &&
+        (StrCmp (Page->Title, Page->Tabs[Page->ActiveTab]) == 0)))
+  {
+    if ((C->AppTitle == NULL) || (StrCmp (C->AppTitle, Page->Title) != 0)) {
+      if (C->AppTitle != NULL) {
+        FreePool (C->AppTitle);
+      }
+
+      C->AppTitle = AllocateCopyPool (StrSize (Page->Title), Page->Title);
+    }
+  }
+
+  W           = GuiLabelNew ((C->AppTitle != NULL) ? C->AppTitle : L"", GuiLabelNormal);
   W->PrefH    = 96;
   W->UserData = (VOID *)(UINTN)S->Theme.Color[GuiColSidebarText];
   {
@@ -571,7 +593,9 @@ SetupUiShowPage (
   S->Focus = NULL;
   // Keyboard focus starts in the content (first item when the engine names
   // none); a page without items starts on the sidebar.
+  C->Building = TRUE;
   GuiListSelect (S, List, (Focus != NULL) ? &Focus->Base : NULL);
+  C->Building = FALSE;
 
   GuiRun (S, RefreshMs);
 
@@ -737,7 +761,7 @@ SetupUiMenu (
     }
   }
 
-  W        = GuiButtonNew ((Footer != NULL) ? SetupStr (SetupStrExit) : SetupStr (SetupStrExit), GuiButtonSecondary);
+  W        = GuiButtonNew (SetupStr (SetupStrBootContinue), GuiButtonSecondary);   // leaves the menu and boots normally
   W->Tag   = TAG_EXIT;
   W->PrefW = 240;
   GuiAppend (Col, W);

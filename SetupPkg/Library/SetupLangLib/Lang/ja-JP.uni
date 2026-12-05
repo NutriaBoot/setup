@@ -60,3 +60,4 @@
 #string STR_BTN_EXIT_NOSAVE    #language ja-JP "保存せずに終了"
 #string STR_BTN_DISCARD_EXIT   #language ja-JP "破棄して終了"
 #string STR_BTN_LOAD_DEFAULTS  #language ja-JP "既定値に戻す"
+#string STR_BOOT_CONTINUE      #language ja-JP "通常起動"

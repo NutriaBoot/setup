@@ -1,6 +1,6 @@
 """M5 acceptance (keyboard only): the tablet GUI on a desktop machine without
 any pointer device. Boot Menu (F12) -> Enter Setup -> edit every kind of
-question with keys only -> Exit -> answer the save prompt -> Boot Menu Exit
+question with keys only -> Exit -> answer the save prompt -> Boot Menu Continue boot
 -> boot continues; after a reset the values are kept.
 
 Keys used: F12, arrows, Tab / Shift+Tab, Enter, Space, Esc, digits,
@@ -140,9 +140,9 @@ try:
 
     t.wait_for("Enter Setup", timeout=20)
     time.sleep(0.8)
-    focus_to("Exit", key="tab", exact=True)
+    focus_to("Continue boot", key="tab", exact=True)
     press("ret")
-    expect(m.screen_has("Shell>", timeout=40), "boot continues from the Boot Menu Exit button")
+    expect(m.screen_has("Shell>", timeout=40), "boot continues from the Boot Menu Continue boot button")
     m.reset()
     line = m.wait_log("SETUPTEST boot ", 2)[1]
     print("  boot 2:", line)
