@@ -1,5 +1,7 @@
 # NutriaBoot Setup
 
+<img src="docs/images/logo.svg" width="96" alt="NutriaBoot logo">
+
 NutriaBoot is a firmware setup utility for EDK II. This repository holds
 SetupPkg: an HII form browser, the setup front end, a one-time boot menu and
 boot triggers. The user interface comes from one of two separate packages,
@@ -14,6 +16,28 @@ chosen at build time:
 Upstream EDK II is not modified. The packages are added through
 `PACKAGES_PATH`, and the build scripts derive a platform DSC/FDF from the
 upstream one instead of editing it.
+
+## Screenshots
+
+Setup, text mode (TUI build) with the hardware monitor and system information on Main.
+
+![Setup, text mode](docs/images/setup-tui.png)
+
+Setup, touch mode (GUI build).
+
+![Setup, touch mode](docs/images/setup-gui.png)
+
+Setup in Japanese (`--lang EN_JA`).
+
+![Setup in Japanese](docs/images/setup-ja.png)
+
+Boot menu of a TUI build. Entries show the device type.
+
+![Boot menu](docs/images/boot-menu.png)
+
+Boot screen of a GUI build on a tablet with volume buttons.
+
+![Boot screen](docs/images/boot-screen.png)
 
 ## Status
 
