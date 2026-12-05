@@ -24,7 +24,10 @@ Only the selected UI (code, libraries, fonts) is linked in.
 | `SetupPkg/SetupApp` | Setup front end (replaces UiApp): Main (system info, date/time, language), Advanced (every platform-setup formset), Boot (BootOrder, timeout, boot once), Save & Exit |
 | `SetupPkg/BootMenuApp` | One-time boot menu (replaces BootManagerMenuApp); BootOrder is never changed |
 | `SetupPkg/BootTriggerDxe` | Setup/Boot Menu keys (Key####, default F2/F12) and platform buttons / boot-screen touch as triggers (`BootTriggerPlatformLib`, `PcdBootTriggerMap`) |
+| `SetupPkg/HwMonitorDxe` | Optional live hardware monitor on Main (`SETUP_MONITOR_PROTOCOL`): CPU temperature (Intel DTS / AMD Zen), CPU clock (APERF/MPERF), memory in use, uptime, board sensors |
+| `SetupPkg/Include/Protocol/SetupMonitor.h` | Monitor protocol, and `SETUP_SENSOR_PROTOCOL`: the plug-in point for board sensors (fans, voltages, temperatures from a Super I/O or EC) |
 | `SetupPkg/Test/SetupTestDxe` | HII test driver used by the acceptance tests |
+| `SetupPkg/Test/SensorTestDxe` | Test sensors for the monitor (QEMU has none) |
 | `scripts/` | build, platform generation, QEMU harness, measurements |
 | `tests/` | QEMU acceptance tests |
 
@@ -67,6 +70,19 @@ scripts/build-platform.sh armvirt-aarch64 TUI DEBUG
 ```
 
 `--test` adds DriverSample, SetupTestDxe and QEMU trigger buttons.
+
+Optional, both UIs:
+
+| Option | Main shows |
+| --- | --- |
+| `--hwinfo` (`PcdSetupHwInfo`) | processor ("2 × name" with two sockets), cores / threads, speed, memory size / type / speed, memory slots, system, motherboard, BIOS version (SMBIOS, CPUID, MP services) |
+| `--hwmon` (adds `HwMonitorDxe`) | a live monitor, updated every `PcdSetupMonitorIntervalMs` (1 s): GUI tiles with value and graph, TUI lines with a meter. Items appear only when the hardware reports them. With several processor packages, one temperature per package (read on a processor of that package through MP services; AMD: hottest die of the package). |
+
+Fan speeds, voltages and board temperatures depend on the board's Super I/O
+or EC. A platform driver reports them by installing a `SETUP_SENSOR_PROTOCOL`
+(`Read` returns name, kind, value, gauge range and warning limits); every
+instance is shown. Any form can place the monitor with a GUID opcode of
+`SETUP_IFR_MONITOR_GUID`; SetupApp puts it at the top of Main.
 Upstream is pinned by the `edk2` submodule (edk2-stable202611).
 
 ## Tests (QEMU, Windows host + WSL build)
@@ -84,6 +100,7 @@ Upstream is pinned by the `edk2` submodule (edk2-stable202611).
 | `tests/m8_hii.py` | HII compatibility (callbacks, password, dynamic forms, varstores, save failure, defaults, DriverSample) |
 | `tests/m8_expr.py` | map, match, match2, token, span, get, set, questionref3 (GUID / device path), pre-2.3.1 EFI variable storage |
 | `tests/m9_arch.py` | AArch64 (ArmVirtQemu) |
+| `tests/m11_hwmon.py` | `--hwinfo --hwmon`: hardware rows and the live monitor (test sensors) update without input, TUI and GUI |
 | `tests/lang_check.py`, `tests/lang_check_gui.py` | Main > Language switches the UI to Japanese (EN_JA builds) |
 | `scripts/measure.sh` + `scripts/size_report.py`, `tests/m10_ram.py` | RELEASE size and RAM; results in [docs/measurements.md](docs/measurements.md) |
 

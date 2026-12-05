@@ -33,7 +33,9 @@
 #include <Library/UefiBootManagerLib.h>
 #include <Library/PcdLib.h>
 #include <Library/DebugLib.h>
+#include <Protocol/SetupMonitor.h>
 #include "SetupAppData.h"
+#include "HwInfo.h"
 
 extern UINT8  SetupAppVfrBin[];
 
@@ -780,6 +782,51 @@ BuildMain (
   }
 
   HiiSetString (mHii, STRING_TOKEN (STR_UEFI_VER_VAL), Buf, NULL);
+
+  // Live hardware monitor: a Form Browser with a SETUP_MONITOR_PROTOCOL
+  // shows it here; other browsers ignore the GUID opcode.
+  {
+    VOID  *Start;
+    VOID  *Finish;
+
+    Start  = HiiAllocateOpCodeHandle ();
+    Finish = HiiAllocateOpCodeHandle ();
+    if ((Start != NULL) && (Finish != NULL)) {
+      UpdateForm (FORM_MAIN, LABEL_MON_START, LABEL_MON_END, Start, Finish);
+      HiiCreateGuidOpCode (Start, &gSetupIfrMonitorGuid, NULL, sizeof (EFI_IFR_GUID));
+      HiiUpdateForm (mHii, &gSetupAppFormSetGuid, FORM_MAIN, Start, Finish);
+    }
+
+    if (Start != NULL) {
+      HiiFreeOpCodeHandle (Start);
+    }
+
+    if (Finish != NULL) {
+      HiiFreeOpCodeHandle (Finish);
+    }
+  }
+
+  // Hardware summary (build option).
+  if (FeaturePcdGet (PcdSetupHwInfo)) {
+    VOID  *Start;
+    VOID  *Finish;
+
+    Start  = HiiAllocateOpCodeHandle ();
+    Finish = HiiAllocateOpCodeHandle ();
+    if ((Start != NULL) && (Finish != NULL)) {
+      UpdateForm (FORM_MAIN, LABEL_HW_START, LABEL_HW_END, Start, Finish);
+      SetupAppAddHwInfo (mHii, Start);
+      HiiUpdateForm (mHii, &gSetupAppFormSetGuid, FORM_MAIN, Start, Finish);
+    }
+
+    if (Start != NULL) {
+      HiiFreeOpCodeHandle (Start);
+    }
+
+    if (Finish != NULL) {
+      HiiFreeOpCodeHandle (Finish);
+    }
+  }
 
   // Language selection (only when there is a choice).
   if (mLangCount > 1) {

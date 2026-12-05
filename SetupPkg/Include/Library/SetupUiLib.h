@@ -15,6 +15,7 @@
 #define SETUP_UI_LIB_H_
 
 #include <Uefi.h>
+#include <Protocol/SetupMonitor.h>
 
 typedef enum {
   SuiItemSubtitle = 0,   ///< section heading
@@ -29,7 +30,8 @@ typedef enum {
   SuiItemTime,           ///< time
   SuiItemGoto,           ///< ref to another form / formset
   SuiItemAction,         ///< action, resetbutton, interactive text
-  SuiItemUnsupported     ///< statement the engine cannot handle safely
+  SuiItemUnsupported,    ///< statement the engine cannot handle safely
+  SuiItemMonitor         ///< live hardware monitor (SUI_PAGE.Monitor), not focusable
 } SUI_ITEM_KIND;
 
 typedef struct {
@@ -70,6 +72,9 @@ typedef struct {
   BOOLEAN         Modified;      ///< there are unsaved changes
   BOOLEAN         ExitInTabs;    ///< a tab offers save / discard / defaults / exit (no extra exit controls needed)
   CONST CHAR16    *Status;       ///< optional status/notice line
+  /// Source of the SuiItemMonitor item: the UI samples it every IntervalMs
+  /// by itself (no engine round trip, focus and scrolling stay).
+  SETUP_MONITOR_PROTOCOL    *Monitor;
 } SUI_PAGE;
 
 typedef enum {

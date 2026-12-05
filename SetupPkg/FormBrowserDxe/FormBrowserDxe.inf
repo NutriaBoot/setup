@@ -45,6 +45,7 @@
 [Guids]
   gEdkiiIfrBitVarstoreGuid           ## SOMETIMES_CONSUMES
   gSetupRootFormSetClassGuid         ## SOMETIMES_CONSUMES
+  gSetupIfrMonitorGuid               ## SOMETIMES_CONSUMES
 
 [Protocols]
   gEfiFormBrowser2ProtocolGuid       ## PRODUCES
@@ -55,6 +56,7 @@
   gEfiHiiStringProtocolGuid          ## CONSUMES
   gEfiHiiConfigRoutingProtocolGuid   ## CONSUMES
   gEfiHiiConfigAccessProtocolGuid    ## SOMETIMES_CONSUMES
+  gSetupMonitorProtocolGuid          ## SOMETIMES_CONSUMES
   gEfiDevicePathProtocolGuid         ## SOMETIMES_CONSUMES
   gEfiRegularExpressionProtocolGuid  ## SOMETIMES_CONSUMES
 

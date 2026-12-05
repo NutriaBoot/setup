@@ -45,6 +45,13 @@ try:
     t.wait_for("Main", timeout=30)
     time.sleep(1.0)
     t.tap("Main", exact=True)
+    for _ in range(4):
+        try:
+            t.wait_for("Language", timeout=3)
+            break
+        except TimeoutError:
+            # Main is longer with --hwinfo / --hwmon: scroll it like a finger.
+            t.drag(800, 650, 800, 200, 1280, 800)
     t.wait_for("Language")
     t.tap("Language")
     t.wait_for("日本語")

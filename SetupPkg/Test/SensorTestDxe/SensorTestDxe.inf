@@ -1,0 +1,31 @@
+## @file
+#  Test sensors (fans, voltages, board temperature) for the hardware monitor.
+#
+#  Copyright (c) 2026, edk2-setup contributors.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010017
+  BASE_NAME      = SensorTestDxe
+  FILE_GUID      = 2f8b6d13-90a4-4c7e-8e52-a1d3c7f06b49
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 1.0
+  ENTRY_POINT    = SensorTestDxeEntry
+
+[Sources]
+  SensorTestDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  SetupPkg/SetupPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+
+[Protocols]
+  gSetupSensorProtocolGuid              ## PRODUCES
+
+[Depex]
+  TRUE

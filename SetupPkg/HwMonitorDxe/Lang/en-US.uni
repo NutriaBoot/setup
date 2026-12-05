@@ -1,0 +1,12 @@
+// Hardware monitor labels: English (en-US).
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+
+/=#
+
+#langdef en-US "English"
+
+#string STR_MON_CPU_TEMP       #language en-US "CPU temperature"
+#string STR_MON_CPU_N_TEMP     #language en-US "CPU %u temperature"
+#string STR_MON_CPU_CLOCK      #language en-US "CPU clock"
+#string STR_MON_MEMORY         #language en-US "Memory in use"
+#string STR_MON_UPTIME         #language en-US "Uptime"

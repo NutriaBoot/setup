@@ -111,6 +111,10 @@ def main():
     ap.add_argument("--rotation", type=int, default=0, choices=[0, 90, 180, 270],
                     help="GUI screen rotation (clockwise) for Setup, Boot Menu and the on-screen keyboard")
     ap.add_argument("--test", action="store_true", help="add DriverSampleDxe and QEMU trigger buttons")
+    ap.add_argument("--hwinfo", action="store_true",
+                    help="Main shows the hardware (processor, memory, board, BIOS)")
+    ap.add_argument("--hwmon", action="store_true",
+                    help="Main shows a live hardware monitor (temperature, memory in use, sensors)")
     ap.add_argument("--roots", default="", help="extra package roots (colon separated)")
     a = ap.parse_args()
 
@@ -160,6 +164,10 @@ def main():
     tail.append('  gSetupPkgTokenSpaceGuid.PcdSetupAppBootDescription|L"EFI Firmware Setup"')
     if a.rotation:
         tail.append("  gGuiPkgTokenSpaceGuid.PcdGuiRotation|%d" % a.rotation)
+    if a.hwinfo:
+        tail.append("\n[PcdsFeatureFlag]")
+        tail.append("  gSetupPkgTokenSpaceGuid.PcdSetupHwInfo|TRUE")
+        tail.append("\n[PcdsFixedAtBuild]")
     if a.lang == "EN_JA":
         tail.append('  gEfiMdePkgTokenSpaceGuid.PcdUefiVariableDefaultPlatformLangCodes|"en-US;ja-JP"')
         tail.append('  gEfiMdePkgTokenSpaceGuid.PcdUefiVariableDefaultLangCodes|"engjpn"')
@@ -178,6 +186,10 @@ def main():
     tail.append("  SetupPkg/BootTriggerDxe/BootTriggerDxe.inf {\n    <LibraryClasses>\n      BootTriggerPlatformLib|%s\n  }" % trigger_lib)
     if use_vk:
         tail.append("  VirtualKeyboardPkg/VirtualKeyboardDxe/VirtualKeyboardDxe.inf")
+    if a.hwmon:
+        tail.append("  SetupPkg/HwMonitorDxe/HwMonitorDxe.inf")
+        if a.test:
+            tail.append("  SetupPkg/Test/SensorTestDxe/SensorTestDxe.inf")
     if a.test:
         tail.append("  MdeModulePkg/Universal/DriverSampleDxe/DriverSampleDxe.inf")
         tail.append("  SetupPkg/Test/SetupTestDxe/SetupTestDxe.inf")
@@ -196,6 +208,10 @@ def main():
             "INF  SetupPkg/BootTriggerDxe/BootTriggerDxe.inf"]
     if use_vk:
         infs.append("INF  VirtualKeyboardPkg/VirtualKeyboardDxe/VirtualKeyboardDxe.inf")
+    if a.hwmon:
+        infs.append("INF  SetupPkg/HwMonitorDxe/HwMonitorDxe.inf")
+        if a.test:
+            infs.append("INF  SetupPkg/Test/SensorTestDxe/SensorTestDxe.inf")
     if a.test:
         infs.append("INF  MdeModulePkg/Universal/DriverSampleDxe/DriverSampleDxe.inf")
         infs.append("INF  SetupPkg/Test/SetupTestDxe/SetupTestDxe.inf")

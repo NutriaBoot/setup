@@ -27,7 +27,93 @@ struct _SUI_CONTEXT {
   UINTN         *Order;        ///< order returned in an action
   BOOLEAN       Done;
   TUI_WIDGET    *LastRoot;     ///< previous page, kept as dialog background
+  // Live monitor of the page (SuiItemMonitor): one read-only line per reading
+  TUI_FIELD     *Mon[32];
+  UINTN         MonCount;
+  UINTN         EngineRefreshMs;
+  UINTN         SinceRefresh;
 };
+
+#define MON_BAR  10
+
+/** "[||||||    ] 54 °C": a meter of the level, then the value (ASCII, so
+    it reads the same on every console and serial terminal). */
+STATIC
+VOID
+MonitorUpdate (
+  IN SUI_CONTEXT               *C,
+  IN UINTN                     Count,
+  IN CONST SETUP_MONITOR_ITEM  *Items
+  )
+{
+  CHAR16  Buf[64];
+  UINTN   I;
+  UINTN   J;
+  UINTN   Full;
+  UINTN   O;
+
+  for (I = 0; I < MIN (Count, C->MonCount); I++) {
+    O = 0;
+    if (Items[I].Gauge) {
+      Full     = (Items[I].Level * MON_BAR + SETUP_MONITOR_LEVEL_MAX / 2) / SETUP_MONITOR_LEVEL_MAX;
+      Buf[O++] = L'[';
+      for (J = 0; J < MON_BAR; J++) {
+        Buf[O++] = (J < Full) ? L'|' : L' ';
+      }
+
+      Buf[O++] = L']';
+      Buf[O++] = L' ';
+    }
+
+    Buf[O] = 0;
+    StrCatS (Buf, ARRAY_SIZE (Buf), (Items[I].Value != NULL) ? Items[I].Value : L"");
+    TuiFieldSetValueText (C->Mon[I], Buf);
+    if (Items[I].State != SetupMonitorOk) {
+      C->Mon[I]->Base.Flags |= TUI_WF_ERROR;
+    } else {
+      C->Mon[I]->Base.Flags &= ~TUI_WF_ERROR;
+    }
+  }
+}
+
+/** One line per monitor reading, appended to List. */
+STATIC
+VOID
+MonitorAdd (
+  IN SUI_CONTEXT  *C,
+  IN TUI_WIDGET   *List
+  )
+{
+  UINTN                     Count;
+  CONST SETUP_MONITOR_ITEM  *Items;
+  UINTN                     I;
+  TUI_FIELD                 *F;
+
+  C->MonCount = 0;
+  if ((C->Page->Monitor == NULL) || EFI_ERROR (C->Page->Monitor->Sample (C->Page->Monitor, &Count, &Items))) {
+    return;
+  }
+
+  for (I = 0; I < MIN (Count, ARRAY_SIZE (C->Mon)); I++) {
+    F = TuiButtonNew ((Items[I].Label != NULL) ? Items[I].Label : L"", FALSE);
+    if (F == NULL) {
+      break;
+    }
+
+    F->Base.Flags          &= ~TUI_WF_FOCUSABLE;
+    F->Base.Tag             = MAX_UINTN;        // not an item of the page
+    C->Mon[C->MonCount++]   = F;
+    TuiAppend (List, &F->Base);
+  }
+
+  F = (C->MonCount > 0) ? TuiFieldNew (TuiFieldLabel, L"") : NULL;
+  if (F != NULL) {
+    F->Base.Tag = MAX_UINTN;
+    TuiAppend (List, &F->Base);        // space before what follows
+  }
+
+  MonitorUpdate (C, Count, Items);
+}
 
 STATIC
 VOID
@@ -223,6 +309,20 @@ OnEvent (
       return TRUE;
 
     case TuiEvtTimer:
+      if (C->MonCount > 0) {
+        UINTN                     Count;
+        CONST SETUP_MONITOR_ITEM  *Items;
+
+        if (!EFI_ERROR (C->Page->Monitor->Sample (C->Page->Monitor, &Count, &Items))) {
+          MonitorUpdate (C, Count, Items);
+        }
+
+        C->SinceRefresh += C->Page->Monitor->IntervalMs;
+        if ((C->EngineRefreshMs == 0) || (C->SinceRefresh < C->EngineRefreshMs)) {
+          return TRUE;
+        }
+      }
+
       Finish (C, SuiActRefresh, 0);
       return TRUE;
 
@@ -433,8 +533,17 @@ SetupUiShowPage (
 
   TuiAppend (Root, TuiLabelNew (SetupStr (SetupStrKeyHelpTui), TuiRoleStatus));
 
-  Focus = NULL;
+  Focus       = NULL;
+  C->MonCount = 0;
   for (I = 0; I < Page->ItemCount; I++) {
+    if (Page->Items[I].Kind == SuiItemMonitor) {
+      if (C->MonCount == 0) {
+        MonitorAdd (C, List);
+      }
+
+      continue;
+    }
+
     C->Fields[I] = MakeField (&Page->Items[I]);
     if (C->Fields[I] == NULL) {
       continue;
@@ -453,7 +562,10 @@ SetupUiShowPage (
     TuiSetText (C->Help, L"");
   }
 
-  TuiRun (&C->Screen, RefreshMs);
+  C->EngineRefreshMs = RefreshMs;
+  C->SinceRefresh    = 0;
+  TuiRun (&C->Screen, (C->MonCount > 0) ? C->Page->Monitor->IntervalMs : RefreshMs);
+  C->MonCount = 0;             // the lines go with the page
 
   // Keep the page on screen (behind dialogs the engine may show while it
   // processes the action); it is released by the next page or on close.

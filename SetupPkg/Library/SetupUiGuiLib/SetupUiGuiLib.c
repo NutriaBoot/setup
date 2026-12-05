@@ -27,6 +27,27 @@
 #define TAG_EXIT      0x20004
 #define TAG_ITEM      0x30000
 
+#define MON_TILE_MIN_W  212
+#define MON_TILE_H      128
+#define MON_GAP         12
+#define MON_PAD         20
+#define MON_HISTORY     60
+#define MON_MAX_TILES   32
+
+///
+/// One monitor reading: label, value and a graph of recent levels.
+/// The label is Base.Text (also what the layout log lists).
+///
+typedef struct {
+  GUI_WIDGET    Base;
+  CHAR16        Value[40];
+  BOOLEAN       Gauge;
+  UINT16        Level;
+  UINT8         State;
+  UINTN         HistoryCount;
+  UINT16        History[MON_HISTORY];
+} MON_TILE;
+
 struct _SUI_CONTEXT {
   GUI_SCREEN    Screen;
   SUI_PAGE      *Page;
@@ -39,7 +60,293 @@ struct _SUI_CONTEXT {
   BOOLEAN       Building;     ///< page being built: its initial focus shows no help
   CHAR16        *AppTitle;    ///< sidebar title, kept when a tab's own formset title would repeat the tab
   GUI_WIDGET    *LastRoot;
+  // Live monitor of the page (SuiItemMonitor)
+  MON_TILE      *Tiles[MON_MAX_TILES];
+  UINTN         TileCount;
+  UINTN         EngineRefreshMs;   ///< engine refresh interval (0 = none)
+  UINTN         SinceRefresh;      ///< monitor ticks counted towards it
 };
+
+//
+// ---------------------------------------------------------------- monitor
+//
+STATIC
+GUI_COLOR
+Blend (
+  IN GUI_COLOR  Fg,
+  IN GUI_COLOR  Bg,
+  IN UINT32     Alpha     ///< 0..255 of Fg
+  )
+{
+  UINT32  R;
+  UINT32  G;
+  UINT32  B;
+
+  R = (((Fg >> 16) & 0xFF) * Alpha + ((Bg >> 16) & 0xFF) * (255 - Alpha)) / 255;
+  G = (((Fg >> 8) & 0xFF) * Alpha + ((Bg >> 8) & 0xFF) * (255 - Alpha)) / 255;
+  B = ((Fg & 0xFF) * Alpha + (Bg & 0xFF) * (255 - Alpha)) / 255;
+  return GUI_RGB (R, G, B);
+}
+
+STATIC
+GUI_COLOR
+StateColor (
+  IN GUI_SCREEN  *S,
+  IN UINT8       State
+  )
+{
+  switch (State) {
+    case SetupMonitorCritical:
+      return S->Theme.Color[GuiColError];
+    case SetupMonitorWarn:
+      return GUI_RGB (0xB4, 0x5F, 0x06);      // amber, readable on the row colour
+    default:
+      return S->Theme.Color[GuiColAccent];
+  }
+}
+
+STATIC
+VOID
+TilePaint (
+  IN GUI_WIDGET  *W,
+  IN GUI_SCREEN  *S
+  )
+{
+  MON_TILE   *T;
+  GUI_RECT   R;
+  GUI_RECT   G;
+  GUI_COLOR  Row;
+  GUI_COLOR  Line;
+  GUI_COLOR  Fill;
+  INT32      X;
+  INT32      Y;
+  INT32      H;
+  INT32      Prev;
+  UINTN      N;
+  UINTN      I;
+  UINT32     L;
+
+  T   = (MON_TILE *)W;
+  R   = W->Rect;
+  Row = S->Theme.Color[GuiColRow];
+  GuiFillRoundRect (S, R, S->Theme.Radius, Row);
+  GuiDrawText (S, R.X + 16, R.Y + 12, R.W - 32, GuiFontSmall, (W->Text != NULL) ? W->Text : L"", S->Theme.Color[GuiColTextDim]);
+  GuiDrawText (
+    S,
+    R.X + 16,
+    R.Y + 14 + GuiTextHeight (GuiFontSmall),
+    R.W - 32,
+    GuiFontLarge,
+    T->Value,
+    (T->State == SetupMonitorOk) ? S->Theme.Color[GuiColText] : StateColor (S, T->State)
+    );
+  if (!T->Gauge || (T->HistoryCount == 0)) {
+    return;
+  }
+
+  // Graph of the recent levels: newest at the right edge, one sample per
+  // 4 px, filled below a 2 px line (like a task manager's resource view).
+  G.X  = R.X + 16;
+  G.W  = R.W - 32;
+  G.H  = 36;
+  G.Y  = R.Y + R.H - G.H - 14;
+  Line = StateColor (S, T->State);
+  Fill = Blend (Line, Row, 48);
+  GuiFillRect (S, (GUI_RECT) { G.X, G.Y + G.H, G.W, 1 }, S->Theme.Color[GuiColDivider]);
+  N    = MIN (T->HistoryCount, (UINTN)(G.W / 4) + 1);
+  Prev = -1;
+  for (I = 0; I < N; I++) {
+    L = T->History[T->HistoryCount - 1 - I];
+    H = (INT32)((L * (UINT32)G.H + SETUP_MONITOR_LEVEL_MAX / 2) / SETUP_MONITOR_LEVEL_MAX);
+    H = MAX (H, 1);
+    X = G.X + G.W - (INT32)I * 4 - 4;
+    if (X < G.X) {
+      break;
+    }
+
+    Y = G.Y + G.H - H;
+    GuiFillRect (S, (GUI_RECT) { X, Y, 4, H }, Fill);
+    GuiFillRect (S, (GUI_RECT) { X, Y - 1, 4, 2 }, Line);
+    if ((Prev >= 0) && (Prev != Y)) {
+      // join the steps so the line reads as one trace
+      GuiFillRect (S, (GUI_RECT) { X + 3, MIN (Prev, Y) - 1, 2, ABS (Prev - Y) + 2 }, Line);
+    }
+
+    Prev = Y;
+  }
+}
+
+STATIC CONST GUI_WIDGET_CLASS  mTileClass = {
+  "MonTile", sizeof (MON_TILE), NULL, NULL, TilePaint, NULL, NULL
+};
+
+/** Columns for a grid of Count tiles in Width pixels. */
+STATIC
+INT32
+GridColumns (
+  IN INT32  Width,
+  IN UINTN  Count
+  )
+{
+  INT32  Cols;
+
+  Cols = (Width - 2 * MON_PAD + MON_GAP) / (MON_TILE_MIN_W + MON_GAP);
+  Cols = MAX (Cols, 1);
+  return MIN (Cols, (INT32)MAX (Count, 1));
+}
+
+STATIC
+VOID
+GridMeasure (
+  IN  GUI_WIDGET  *W,
+  IN  GUI_SCREEN  *S,
+  OUT INT32       *PrefW,
+  OUT INT32       *PrefH
+  )
+{
+  GUI_WIDGET  *C;
+  UINTN       N;
+  INT32       Width;
+  INT32       Rows;
+  INT32       Cols;
+
+  N = 0;
+  for (C = W->Child; C != NULL; C = C->Next) {
+    N++;
+  }
+
+  // Width of the last layout; before the first one, the content area.
+  Width  = (W->Rect.W > 0) ? W->Rect.W : S->W - S->Theme.SidebarWidth;
+  Cols   = GridColumns (Width, N);
+  Rows   = ((INT32)N + Cols - 1) / Cols;
+  *PrefW = Width;
+  *PrefH = (N == 0) ? 0 : 12 + Rows * MON_TILE_H + (Rows - 1) * MON_GAP + 16;
+}
+
+STATIC
+VOID
+GridLayout (
+  IN GUI_WIDGET  *W,
+  IN GUI_SCREEN  *S
+  )
+{
+  GUI_WIDGET  *C;
+  UINTN       N;
+  UINTN       I;
+  INT32       Cols;
+  INT32       Tw;
+
+  N = 0;
+  for (C = W->Child; C != NULL; C = C->Next) {
+    N++;
+  }
+
+  Cols = GridColumns (W->Rect.W, N);
+  Tw   = (W->Rect.W - 2 * MON_PAD - (Cols - 1) * MON_GAP) / Cols;
+  I    = 0;
+  for (C = W->Child; C != NULL; C = C->Next, I++) {
+    GuiLayoutTree (
+      C,
+      S,
+      (GUI_RECT) {
+      W->Rect.X + MON_PAD + (INT32)(I % Cols) * (Tw + MON_GAP),
+      W->Rect.Y + 12 + (INT32)(I / Cols) * (MON_TILE_H + MON_GAP),
+      Tw,
+      MON_TILE_H
+    }
+      );
+  }
+}
+
+STATIC
+VOID
+GridPaint (
+  IN GUI_WIDGET  *W,
+  IN GUI_SCREEN  *S
+  )
+{
+  GUI_WIDGET  *C;
+
+  for (C = W->Child; C != NULL; C = C->Next) {
+    GuiPaintTree (C, S);
+  }
+}
+
+STATIC CONST GUI_WIDGET_CLASS  mGridClass = {
+  "MonGrid", sizeof (GUI_WIDGET), GridMeasure, GridLayout, GridPaint, NULL, NULL
+};
+
+/** Copy a sample into the tiles (same order as when they were made). */
+STATIC
+VOID
+MonitorUpdate (
+  IN SUI_CONTEXT               *C,
+  IN UINTN                     Count,
+  IN CONST SETUP_MONITOR_ITEM  *Items
+  )
+{
+  UINTN     I;
+  MON_TILE  *T;
+  UINTN     H;
+
+  for (I = 0; I < MIN (Count, C->TileCount); I++) {
+    T = C->Tiles[I];
+    StrnCpyS (T->Value, ARRAY_SIZE (T->Value), (Items[I].Value != NULL) ? Items[I].Value : L"", ARRAY_SIZE (T->Value) - 1);
+    if ((T->Base.Text == NULL) || ((Items[I].Label != NULL) && (StrCmp (T->Base.Text, Items[I].Label) != 0))) {
+      GuiSetText (&T->Base, (Items[I].Label != NULL) ? Items[I].Label : L"");
+    }
+
+    T->Gauge = Items[I].Gauge;
+    T->Level = Items[I].Level;
+    T->State = Items[I].State;
+    H        = (Items[I].History != NULL) ? MIN (Items[I].HistoryCount, MON_HISTORY) : 0;
+    if (H > 0) {
+      CopyMem (T->History, &Items[I].History[Items[I].HistoryCount - H], H * sizeof (UINT16));
+    }
+
+    T->HistoryCount = H;
+  }
+}
+
+/** Grid of tiles for the page's monitor (NULL when it reports nothing). */
+STATIC
+GUI_WIDGET *
+MonitorNew (
+  IN SUI_CONTEXT  *C
+  )
+{
+  GUI_WIDGET                *Grid;
+  MON_TILE                  *T;
+  UINTN                     Count;
+  CONST SETUP_MONITOR_ITEM  *Items;
+  UINTN                     I;
+
+  C->TileCount = 0;
+  if ((C->Page->Monitor == NULL) ||
+      EFI_ERROR (C->Page->Monitor->Sample (C->Page->Monitor, &Count, &Items)) || (Count == 0))
+  {
+    return NULL;
+  }
+
+  Grid = GuiWidgetNew (&mGridClass);
+  if (Grid == NULL) {
+    return NULL;
+  }
+
+  for (I = 0; I < MIN (Count, MON_MAX_TILES); I++) {
+    T = (MON_TILE *)GuiWidgetNew (&mTileClass);
+    if (T == NULL) {
+      break;
+    }
+
+    T->Base.Flags        |= GUI_WF_LOG;
+    C->Tiles[C->TileCount++] = T;
+    GuiAppend (Grid, &T->Base);
+  }
+
+  MonitorUpdate (C, Count, Items);
+  return Grid;
+}
 
 STATIC
 VOID
@@ -279,6 +586,22 @@ OnEvent (
       return TRUE;
 
     case GuiEvtTimer:
+      if (C->TileCount > 0) {
+        // Monitor tick: new readings in place; the engine's own refresh
+        // (questions with a refresh interval) when its time has come.
+        UINTN                     Count;
+        CONST SETUP_MONITOR_ITEM  *Items;
+
+        if (!EFI_ERROR (C->Page->Monitor->Sample (C->Page->Monitor, &Count, &Items))) {
+          MonitorUpdate (C, Count, Items);
+        }
+
+        C->SinceRefresh += C->Page->Monitor->IntervalMs;
+        if ((C->EngineRefreshMs == 0) || (C->SinceRefresh < C->EngineRefreshMs)) {
+          return TRUE;
+        }
+      }
+
       Finish (C, SuiActRefresh, 0);
       return TRUE;
 
@@ -580,8 +903,20 @@ SetupUiShowPage (
     GuiAppend (Content, Pad);
   }
 
-  Focus = NULL;
+  Focus        = NULL;
+  C->TileCount = 0;
   for (I = 0; I < Page->ItemCount; I++) {
+    if (Page->Items[I].Kind == SuiItemMonitor) {
+      if (C->TileCount == 0) {
+        W = MonitorNew (C);
+        if (W != NULL) {
+          GuiAppend (List, W);
+        }
+      }
+
+      continue;
+    }
+
     C->Rows[I] = MakeRow (&Page->Items[I]);
     if (C->Rows[I] == NULL) {
       continue;
@@ -600,8 +935,17 @@ SetupUiShowPage (
   C->Building = TRUE;
   GuiListSelect (S, List, (Focus != NULL) ? &Focus->Base : NULL);
   C->Building = FALSE;
+  if (Focus == NULL) {
+    // A fresh page starts at its top (headings, monitor), not scrolled to
+    // the first item; the first key brings the selection into view.
+    ((GUI_LIST *)List)->Reveal = FALSE;
+    ((GUI_LIST *)List)->Scroll = 0;
+  }
 
-  GuiRun (S, RefreshMs);
+  C->EngineRefreshMs = RefreshMs;
+  C->SinceRefresh    = 0;
+  GuiRun (S, (C->TileCount > 0) ? C->Page->Monitor->IntervalMs : RefreshMs);
+  C->TileCount = 0;            // the tiles go with the page
 
   // Keep the page as background for engine dialogs.
   GuiSetHandler (Root, NULL, NULL);

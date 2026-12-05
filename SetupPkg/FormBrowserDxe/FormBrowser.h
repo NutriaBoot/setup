@@ -23,6 +23,7 @@
 #include <Protocol/HiiString.h>
 #include <Protocol/HiiConfigRouting.h>
 #include <Protocol/HiiConfigAccess.h>
+#include <Protocol/SetupMonitor.h>
 #include <Protocol/HiiPopup.h>
 #include <Protocol/RegularExpressionProtocol.h>
 #include <Protocol/DevicePath.h>
@@ -197,6 +198,7 @@ typedef struct {
   UINT32               CondCount;
   FB_COND              Cond[FB_MAX_COND];
   BOOLEAN              Unsupported;    ///< parse / expression problem: never edited
+  BOOLEAN              Monitor;        ///< SETUP_IFR_MONITOR_GUID: live hardware monitor
   CHAR16               *UnsupportedWhy;
   BOOLEAN              ValueValid;     ///< value could be read
   UINT16               RefreshInterval;

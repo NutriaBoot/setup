@@ -16,6 +16,8 @@
 
 [Sources]
   SetupApp.c
+  HwInfo.c
+  HwInfo.h
   SetupAppData.h
   SetupAppVfr.vfr
   Lang/en-US.uni
@@ -47,6 +49,9 @@
   gEfiHiiPlatformSetupFormsetGuid
   gSetupAppFormSetGuid
   gSetupAppFileGuid
+  gSetupIfrMonitorGuid
+  gEfiSmbiosTableGuid
+  gEfiSmbios3TableGuid
 
 [Protocols]
   gEfiFormBrowser2ProtocolGuid
@@ -55,6 +60,10 @@
   gEfiHiiConfigRoutingProtocolGuid
   gEfiHiiDatabaseProtocolGuid
   gEfiDevicePathProtocolGuid
+  gEfiMpServiceProtocolGuid
 
 [Pcd]
   gSetupPkgTokenSpaceGuid.PcdSetupFormSetOrder
+
+[FeaturePcd]
+  gSetupPkgTokenSpaceGuid.PcdSetupHwInfo

@@ -31,6 +31,13 @@
   gSetupRootFormSetClassGuid = { 0x2a9e6c81, 0x5d04, 0x4f3b, { 0x8e, 0x77, 0xc1, 0x0b, 0x39, 0xd2, 0x6a, 0x5f } }
   gSetupAppFormSetGuid       = { 0x0d3e5b72, 0x9a18, 0x4c61, { 0xb4, 0x2f, 0x7e, 0x95, 0x13, 0xa8, 0xc0, 0x46 } }
   gSetupAppFileGuid          = { 0x462CAA21, 0x7614, 0x4503, { 0x83, 0x6E, 0x8A, 0xB6, 0xF4, 0x66, 0x23, 0x31 } }
+  ## Include/Protocol/SetupMonitor.h: GUID opcode placing the live monitor in a form.
+  gSetupIfrMonitorGuid       = { 0x0c7f2a95, 0x6e13, 0x4b48, { 0x9d, 0x21, 0x84, 0x5a, 0xe0, 0x3b, 0x76, 0xcf } }
+
+[Protocols]
+  ## Include/Protocol/SetupMonitor.h
+  gSetupMonitorProtocolGuid  = { 0x5b0d7e41, 0x8c26, 0x4a93, { 0xb1, 0x7f, 0x2e, 0x64, 0xd9, 0x0a, 0xc3, 0x58 } }
+  gSetupSensorProtocolGuid   = { 0x9e3a51c8, 0x47b2, 0x4d0e, { 0xa6, 0x95, 0x13, 0xf8, 0x2c, 0x7d, 0x40, 0xb1 } }
 
 [PcdsFixedAtBuild, PcdsPatchableInModule]
   ## Order of top-level Setup categories: an array of formset GUIDs. Formsets
@@ -50,3 +57,9 @@
   ## Description of the Setup boot option. Use the platform's own description
   #  (e.g. OVMF: L"EFI Firmware Setup") so the option is shared, not duplicated.
   gSetupPkgTokenSpaceGuid.PcdSetupAppBootDescription|L"Setup"|VOID*|0x00000007
+  ## Sampling interval of the live hardware monitor (HwMonitorDxe), milliseconds.
+  gSetupPkgTokenSpaceGuid.PcdSetupMonitorIntervalMs|1000|UINT32|0x00000009
+
+[PcdsFeatureFlag]
+  ## Main shows the hardware (processor, memory, board, BIOS) read from SMBIOS / CPUID.
+  gSetupPkgTokenSpaceGuid.PcdSetupHwInfo|FALSE|BOOLEAN|0x00000008

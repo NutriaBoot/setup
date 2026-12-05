@@ -35,6 +35,10 @@ typedef struct {
 #define LABEL_ADV_END     0x1001
 #define LABEL_BOOT_START  0x1002
 #define LABEL_BOOT_END    0x1003
+#define LABEL_MON_START   0x1006     ///< live hardware monitor (GUID opcode)
+#define LABEL_MON_END     0x1007
+#define LABEL_HW_START    0x1008     ///< hardware summary rows (PcdSetupHwInfo)
+#define LABEL_HW_END      0x1009
 
 #define VARSTORE_ID_CONFIG  0x0001
 

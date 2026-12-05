@@ -1,0 +1,12 @@
+// Hardware monitor labels: Japanese (ja-JP).
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+
+/=#
+
+#langdef ja-JP "日本語"
+
+#string STR_MON_CPU_TEMP       #language ja-JP "CPU温度"
+#string STR_MON_CPU_N_TEMP     #language ja-JP "CPU%u温度"
+#string STR_MON_CPU_CLOCK      #language ja-JP "CPUクロック"
+#string STR_MON_MEMORY         #language ja-JP "使用中のメモリ"
+#string STR_MON_UPTIME         #language ja-JP "稼働時間"

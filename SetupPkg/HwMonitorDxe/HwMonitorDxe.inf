@@ -1,0 +1,54 @@
+## @file
+#  Live hardware monitor for the Setup front page (SETUP_MONITOR_PROTOCOL).
+#  Optional: include it in the platform to show the monitor on Main.
+#  Board sensors (fans, voltages) come from SETUP_SENSOR_PROTOCOL instances
+#  installed by the platform.
+#
+#  Copyright (c) 2026, edk2-setup contributors.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010017
+  BASE_NAME      = HwMonitorDxe
+  FILE_GUID      = 7d2c91e4-3a58-4f06-b6c1-e9f04a2d8b73
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 1.0
+  ENTRY_POINT    = HwMonitorDxeEntry
+
+[Sources]
+  HwMonitorDxe.c
+  Lang/en-US.uni
+  Lang/ja-JP.uni
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  SetupPkg/SetupPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  UefiLib
+  BaseLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  HiiLib
+  PrintLib
+  PcdLib
+  DebugLib
+
+[LibraryClasses.IA32, LibraryClasses.X64]
+  PciLib
+
+[Protocols]
+  gSetupMonitorProtocolGuid             ## PRODUCES
+  gSetupSensorProtocolGuid              ## SOMETIMES_CONSUMES
+  gEfiMpServiceProtocolGuid             ## SOMETIMES_CONSUMES
+
+[Pcd]
+  gSetupPkgTokenSpaceGuid.PcdSetupMonitorIntervalMs
+
+[Depex]
+  gEfiHiiDatabaseProtocolGuid AND gEfiRealTimeClockArchProtocolGuid

@@ -28,7 +28,11 @@ formset
 
   form formid = FORM_MAIN,
     title = STRING_TOKEN(STR_TAB_MAIN);
+    label LABEL_MON_START;
+    label LABEL_MON_END;
     subtitle text = STRING_TOKEN(STR_SYSINFO);
+    label LABEL_HW_START;
+    label LABEL_HW_END;
     text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_FW_VENDOR),  text = STRING_TOKEN(STR_FW_VENDOR_VAL);
     text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_FW_VERSION), text = STRING_TOKEN(STR_FW_VERSION_VAL);
     text help = STRING_TOKEN(STR_EMPTY), text = STRING_TOKEN(STR_UEFI_VER),   text = STRING_TOKEN(STR_UEFI_VER_VAL);

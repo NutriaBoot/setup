@@ -527,6 +527,11 @@ BuildItem (
     It->Help = SetupStr (SetupStrCondError);
   }
 
+  if (St->Monitor) {
+    It->Kind = SuiItemMonitor;
+    return;
+  }
+
   if (St->Unsupported) {
     It->Kind  = SuiItemUnsupported;
     It->Value = Keep (AllocateCopyPool (StrSize (L"[?]"), L"[?]"));
@@ -737,6 +742,15 @@ BuildPage (
 
       if ((St->Op == EFI_IFR_SUBTITLE_OP) && (St->Prompt == 0)) {
         continue;
+      }
+
+      if (St->Monitor) {
+        // Shown only when a monitor is installed (build option), once.
+        if ((Page->Monitor != NULL) ||
+            EFI_ERROR (gBS->LocateProtocol (&gSetupMonitorProtocolGuid, NULL, (VOID **)&Page->Monitor)))
+        {
+          continue;
+        }
       }
 
       BuildItem (N->FormSet, St, &Vis, &Items[Count]);

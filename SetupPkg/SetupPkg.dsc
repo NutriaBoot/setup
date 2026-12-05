@@ -57,8 +57,15 @@
   BmpSupportLib|MdeModulePkg/Library/BaseBmpSupportLib/BaseBmpSupportLib.inf
   DxeCoreEntryPoint|MdePkg/Library/DxeCoreEntryPoint/DxeCoreEntryPoint.inf
 
+[LibraryClasses.IA32, LibraryClasses.X64]
+  PciLib|MdePkg/Library/BasePciLibCf8/BasePciLibCf8.inf
+  PciCf8Lib|MdePkg/Library/BasePciCf8Lib/BasePciCf8Lib.inf
+  IoLib|MdePkg/Library/BaseIoLibIntrinsic/BaseIoLibIntrinsic.inf
+
 [Components]
   SetupPkg/FormBrowserDxe/FormBrowserDxe.inf
   SetupPkg/SetupApp/SetupApp.inf
   SetupPkg/BootMenuApp/BootMenuApp.inf
   SetupPkg/BootTriggerDxe/BootTriggerDxe.inf
+  SetupPkg/HwMonitorDxe/HwMonitorDxe.inf
+  SetupPkg/Test/SensorTestDxe/SensorTestDxe.inf

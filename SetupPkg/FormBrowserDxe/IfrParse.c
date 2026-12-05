@@ -829,6 +829,20 @@ ParseIfr (
       case EFI_IFR_GUID_OP:
         // Only the EDK II bit-varstore scope changes semantics; other GUID
         // opcodes (labels, banners, class/subclass) are presentation hints.
+        // SETUP_IFR_MONITOR_GUID places the live hardware monitor.
+        if ((Form != NULL) && (OPLEN (P) >= sizeof (EFI_IFR_GUID)) &&
+            CompareGuid (&((EFI_IFR_GUID *)P)->Guid, &gSetupIfrMonitorGuid))
+        {
+          St = NewStatement (FormSet, Form, P, Conds, CondCount);
+          if (St == NULL) {
+            return EFI_OUT_OF_RESOURCES;
+          }
+
+          St->Prompt  = 0;               // the header holds the GUID, not strings
+          St->Help    = 0;
+          St->Monitor = TRUE;
+        }
+
         break;
 
       case EFI_IFR_ONE_OF_OPTION_OP:
