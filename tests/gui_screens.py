@@ -100,7 +100,7 @@ try:
     m.q.key("esc")
     time.sleep(1.0)
     t.tap("Test Checkbox")
-    t.tap("Exit", exact=True)
+    m.q.key("esc")
     t.wait_for("Save and exit")
     shot("dlg-save-prompt")
 finally:

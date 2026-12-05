@@ -129,14 +129,13 @@ try:
     expect(focused_text() == "Callback Tests", "focus is back on the item that opened it")
 
     # Exit in the sidebar (Tab), then the save prompt: arrows pick the button.
-    focus_to("Exit", key="tab", exact=True)
-    press("ret")
+    press("esc")                                # top-level page: Esc leaves Setup
     t.wait_for("Save and exit")
     focus_to("Exit without saving", key="left", exact=True)
     focus_to("Save and exit", key="right", exact=True)
     m.q.screenshot(out / "shots" / "04-save-prompt.png")
     press("ret")
-    print("  ok: Tab reaches Exit; arrows move between the exit choices")
+    print("  ok: Esc asks about unsaved changes; arrows move between the choices")
 
     t.wait_for("Enter Setup", timeout=20)
     time.sleep(0.8)

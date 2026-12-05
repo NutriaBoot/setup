@@ -22,6 +22,7 @@ typedef struct {
   UINTN            Tab;
   UINTN            TabCount;
   UINTN            TabAlloc;
+  BOOLEAN          RootTabs;      ///< tabs come from the Setup front end (it has its own Save & Exit page)
   FB_FORMSET       **TabFormSet;
   EFI_FORM_ID      *TabFormId;
   CHAR16           **TabTitle;
@@ -766,6 +767,7 @@ BuildPage (
   Page->Tabs       = (CONST CHAR16 **)mView->TabTitle;
   Page->ActiveTab  = mView->Tab;
   Page->CanGoBack  = (BOOLEAN)(mView->Depth > 1);
+  Page->ExitInTabs = (BOOLEAN)(mView->RootTabs && (mView->TabCount > 0));
   Page->Modified   = AnyDirty ();
   Page->Status     = gFbSession->Notice;
 }
@@ -1721,6 +1723,7 @@ FbRunSession (
     }
 
     if ((I == 0) && AddRootTabs (Fs)) {
+      mView->RootTabs = TRUE;
       continue;
     }
 

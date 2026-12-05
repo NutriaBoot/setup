@@ -101,9 +101,8 @@ try:
         t.tap(d, exact=True)
     t.tap("OK", exact=True)
     t.wait_for("Buffer Value")
-    t.tap("Exit", exact=True)
-    t.wait_for("Save and exit")
-    t.tap("Save and exit", exact=True)
+    t.tap("Save & Exit", exact=True)              # sidebar tab
+    t.tap("Save Changes and Exit", exact=True)
     m.wait_log("route-buf value=42")
     t.wait_for("Enter Setup", timeout=20)
     m.reset()

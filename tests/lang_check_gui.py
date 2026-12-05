@@ -51,9 +51,8 @@ try:
     m.q.screenshot(out / "shots" / "01-lang-popup.png")
     t.tap("日本語", exact=True)
     time.sleep(0.8)
-    t.tap("Exit", exact=True)
-    t.wait_for("Save and exit")
-    t.tap("Save and exit", exact=True)
+    t.tap("Save & Exit", exact=True)              # sidebar tab
+    t.tap("Save Changes and Exit", exact=True)
     time.sleep(2)
     expect(any("PlatformLang:ja-JP" in ln for ln in m.log_lines("PlatformLang")), "PlatformLang saved as ja-JP")
     m.reset()

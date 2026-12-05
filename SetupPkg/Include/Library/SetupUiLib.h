@@ -68,6 +68,7 @@ typedef struct {
   UINTN           FocusId;       ///< item to focus (Id), or MAX_UINTN for the first
   BOOLEAN         CanGoBack;     ///< Esc goes back to the parent form
   BOOLEAN         Modified;      ///< there are unsaved changes
+  BOOLEAN         ExitInTabs;    ///< a tab offers save / discard / defaults / exit (no extra exit controls needed)
   CONST CHAR16    *Status;       ///< optional status/notice line
 } SUI_PAGE;
 

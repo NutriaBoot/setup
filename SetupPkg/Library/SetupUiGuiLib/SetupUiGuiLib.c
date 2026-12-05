@@ -524,8 +524,12 @@ SetupUiShowPage (
 
   W        = GuiSpacerNew (0, GUI_SIZE_FILL);
   GuiAppend (Side, W);
-  SideButton (Side, SetupStr (SetupStrDefaults), TAG_DEFAULTS, FALSE);
-  SideButton (Side, SetupStr (SetupStrExit), TAG_EXIT, FALSE);     // asks to save when modified
+  if (!Page->ExitInTabs) {
+    // Only when no tab (the front end's Save & Exit page) already offers them.
+    SideButton (Side, SetupStr (SetupStrDefaults), TAG_DEFAULTS, FALSE);
+    SideButton (Side, SetupStr (SetupStrExit), TAG_EXIT, FALSE);   // asks to save when modified
+  }
+
   GuiAppend (Side, GuiSpacerNew (0, 16));
 
   // Content
