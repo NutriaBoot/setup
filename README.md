@@ -93,6 +93,7 @@ Options of `build-platform.sh`:
     --hwinfo                  show processor, memory, board and BIOS on Main
     --hwmon                   show a live hardware monitor on Main
     --csm                     legacy BIOS boot (x86 OVMF; needs edk2-csm, see below)
+    --csm-sdcard              --csm, and legacy boot from SD cards / eMMC
     --test                    add the test drivers used by tests/
 
 `--csm` uses [csm](https://github.com/NutriaBoot/csm) (CsmPkg), checked out

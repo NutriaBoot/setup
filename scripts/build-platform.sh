@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Build an upstream platform with SetupPkg integrated (upstream unmodified).
-# Usage: scripts/build-platform.sh <ovmf-x64|ovmf-ia32x64|armvirt-aarch64> <TUI|GUI> [DEBUG|RELEASE] [--lang EN|EN_JA] [--rotation 0|90|180|270] [--test] [--hwinfo] [--hwmon] [--csm] [-- extra build args]
+# Usage: scripts/build-platform.sh <ovmf-x64|ovmf-ia32x64|armvirt-aarch64> <TUI|GUI> [DEBUG|RELEASE] [--lang EN|EN_JA] [--rotation 0|90|180|270] [--test] [--hwinfo] [--hwmon] [--csm] [--csm-sdcard] [-- extra build args]
 set -eo pipefail
 PLAT="$1"; UI="$2"; TARGET="${3:-DEBUG}"; shift 2; [ $# -gt 0 ] && shift
-LANG_OPT=EN; ROT=0; TEST=""; HW=""; CSM=""; EXTRA=()
+LANG_OPT=EN; ROT=0; TEST=""; HW=""; CSM=""; CSM16_OPTS=""; EXTRA=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --lang) LANG_OPT="$2"; shift 2 ;;
@@ -11,6 +11,7 @@ while [ $# -gt 0 ]; do
     --test) TEST="--test"; shift ;;
     --hwinfo|--hwmon) HW="$HW $1"; shift ;;
     --csm) CSM="--csm"; shift ;;
+    --csm-sdcard) CSM="--csm"; CSM16_OPTS="--sdcard"; shift ;;   # --csm plus legacy boot from SD / eMMC
     --) shift; EXTRA=("$@"); break ;;
     *) EXTRA+=("$1"); shift ;;
   esac
@@ -32,7 +33,7 @@ DSC=$(python3 "$SCRIPT_DIR/gen_platform.py" --edk2 "$EDK2_SRC" --out "$WORKSPACE
       --roots "$SETUP_ROOT:$UI_ROOT/edk2-tui:$UI_ROOT/edk2-gui:$UI_ROOT/edk2-virtual-keyboard:$UI_ROOT/edk2-csm")
 if [ -n "$CSM" ]; then
   # CSM16 (SeaBIOS, LGPLv3) is built from source, not kept in any repository.
-  bash "$UI_ROOT/edk2-csm/scripts/build-csm16.sh"
+  bash "$UI_ROOT/edk2-csm/scripts/build-csm16.sh" $CSM16_OPTS
 fi
 cd "$WORKSPACE"
 build -p "$DSC" -a $ARCH -b "$TARGET" -t "${TOOLCHAIN:-GCC}" -n "$(nproc)" "${EXTRA[@]}"
