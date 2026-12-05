@@ -774,6 +774,22 @@ SetupUiMenu (
   IN OUT UINTN         *Index
   )
 {
+  return SetupUiMenuEx (C, Title, Count, Items, NULL, Help, Footer, Index);
+}
+
+BOOLEAN
+EFIAPI
+SetupUiMenuEx (
+  IN     SUI_CONTEXT   *C,
+  IN     CONST CHAR16  *Title,
+  IN     UINTN         Count,
+  IN     CONST CHAR16  **Items,
+  IN     CONST CHAR16  **Tags OPTIONAL,
+  IN     CONST CHAR16  **Help OPTIONAL,
+  IN     CONST CHAR16  *Footer OPTIONAL,
+  IN OUT UINTN         *Index
+  )
+{
   TUI_WIDGET    *Root;
   TUI_WIDGET    *Mid;
   TUI_WIDGET    *Col;
@@ -783,6 +799,8 @@ SetupUiMenu (
   CONST CHAR16  *Lines[3];
   CHAR16        **Shown;
   CHAR16        *Text;
+  CONST CHAR16  *Name;
+  CONST CHAR16  *Tag;
   UINT8         Saved[TuiRoleMax];
   INT32         Inner;
   INT32         ListH;
@@ -805,10 +823,21 @@ SetupUiMenu (
 
   Inner = TuiStrWidth (SetupStr (SetupStrBootMenuPrompt));
   for (I = 0; I < Count; I++) {
-    Size     = (StrLen (Items[I]) + 4) * sizeof (CHAR16);
+    Name = Items[I];
+    Tag  = ((Tags != NULL) && (Tags[I] != NULL) && (*Tags[I] != 0)) ? Tags[I] : NULL;
+    if ((Tag != NULL) && (StrnCmp (Name, L"UEFI ", 5) == 0)) {
+      Name += 5;        // "HDD: QEMU HARDDISK", not "HDD: UEFI QEMU HARDDISK"
+    }
+
+    Size     = (StrLen (Name) + ((Tag != NULL) ? StrLen (Tag) : 0) + 6) * sizeof (CHAR16);
     Shown[I] = AllocateZeroPool (Size);
     if (Shown[I] != NULL) {
-      UnicodeSPrint (Shown[I], Size, (StrCmp (Items[I], SetupStr (SetupStrEnterSetup)) == 0) ? L" <%s>" : L" %s", Items[I]);
+      if (Tag != NULL) {
+        UnicodeSPrint (Shown[I], Size, L" %s: %s", Tag, Name);
+      } else {
+        UnicodeSPrint (Shown[I], Size, (StrCmp (Name, SetupStr (SetupStrEnterSetup)) == 0) ? L" <%s>" : L" %s", Name);
+      }
+
       Inner = MAX (Inner, TuiStrWidth (Shown[I]) + 1);
     }
   }

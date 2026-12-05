@@ -37,3 +37,6 @@
 
 [Guids]
   gSetupAppFileGuid
+
+[Protocols]
+  gEfiBlockIoProtocolGuid               ## SOMETIMES_CONSUMES

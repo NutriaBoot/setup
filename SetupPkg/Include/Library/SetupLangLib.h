@@ -90,6 +90,11 @@ typedef enum {
   SetupStrBootMenuHelpMove,
   SetupStrBootMenuHelpEnter,
   SetupStrBootMenuHelpEsc,
+  SetupStrTagHdd,
+  SetupStrTagUsb,
+  SetupStrTagCd,
+  SetupStrTagNetwork,
+  SetupStrTagFloppy,
   SetupStrMax
 } SETUP_STR_ID;
 

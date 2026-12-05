@@ -140,5 +140,11 @@ BOOLEAN EFIAPI SetupUiPassword (IN SUI_CONTEXT *Ctx, IN CONST CHAR16 *Title, IN 
   FALSE on Esc. Help may be NULL; Footer is shown at the bottom.
 **/
 BOOLEAN EFIAPI SetupUiMenu (IN SUI_CONTEXT *Ctx, IN CONST CHAR16 *Title, IN UINTN Count, IN CONST CHAR16 **Items, IN CONST CHAR16 **Help OPTIONAL, IN CONST CHAR16 *Footer OPTIONAL, IN OUT UINTN *Index);
+/**
+  SetupUiMenu with a device tag per item ("HDD", "USB"; NULL for none). A UI
+  that lists items as plain text (TUI) shows "HDD: <item>"; others may
+  ignore the tags. Tags may be NULL.
+**/
+BOOLEAN EFIAPI SetupUiMenuEx (IN SUI_CONTEXT *Ctx, IN CONST CHAR16 *Title, IN UINTN Count, IN CONST CHAR16 **Items, IN CONST CHAR16 **Tags OPTIONAL, IN CONST CHAR16 **Help OPTIONAL, IN CONST CHAR16 *Footer OPTIONAL, IN OUT UINTN *Index);
 
 #endif

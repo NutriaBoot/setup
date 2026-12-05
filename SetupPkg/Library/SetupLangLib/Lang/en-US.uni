@@ -78,3 +78,8 @@
 #string STR_BOOT_MENU_HELP_MOVE  #language en-US "↑ and ↓ to move selection"
 #string STR_BOOT_MENU_HELP_ENTER #language en-US "ENTER to select boot device"
 #string STR_BOOT_MENU_HELP_ESC   #language en-US "ESC to continue normal boot"
+#string STR_TAG_HDD              #language en-US "HDD"
+#string STR_TAG_USB              #language en-US "USB"
+#string STR_TAG_CD               #language en-US "CD/DVD"
+#string STR_TAG_NETWORK          #language en-US "Network"
+#string STR_TAG_FLOPPY           #language en-US "FDD"

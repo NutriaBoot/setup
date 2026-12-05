@@ -78,3 +78,8 @@
 #string STR_BOOT_MENU_HELP_MOVE  #language ja-JP "↑↓ で選択"
 #string STR_BOOT_MENU_HELP_ENTER #language ja-JP "Enter で起動"
 #string STR_BOOT_MENU_HELP_ESC   #language ja-JP "Esc で通常起動"
+#string STR_TAG_HDD              #language ja-JP "HDD"
+#string STR_TAG_USB              #language ja-JP "USB"
+#string STR_TAG_CD               #language ja-JP "CD/DVD"
+#string STR_TAG_NETWORK          #language ja-JP "ネットワーク"
+#string STR_TAG_FLOPPY           #language ja-JP "FDD"

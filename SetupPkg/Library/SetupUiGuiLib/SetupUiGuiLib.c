@@ -1071,6 +1071,23 @@ SetupUiMenu (
   IN OUT UINTN         *Index
   )
 {
+  return SetupUiMenuEx (C, Title, Count, Items, NULL, Help, Footer, Index);
+}
+
+/** The GUI shows each option by its own name; device tags are not shown. */
+BOOLEAN
+EFIAPI
+SetupUiMenuEx (
+  IN     SUI_CONTEXT   *C,
+  IN     CONST CHAR16  *Title,
+  IN     UINTN         Count,
+  IN     CONST CHAR16  **Items,
+  IN     CONST CHAR16  **Tags OPTIONAL,
+  IN     CONST CHAR16  **Help OPTIONAL,
+  IN     CONST CHAR16  *Footer OPTIONAL,
+  IN OUT UINTN         *Index
+  )
+{
   GUI_SCREEN  *S;
   GUI_WIDGET  *Root;
   GUI_WIDGET  *Col;

@@ -12,6 +12,7 @@
 **/
 
 #include <Uefi.h>
+#include <Protocol/BlockIo.h>
 #include <Guid/SetupPkgGuids.h>
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
@@ -44,6 +45,78 @@ IsFvFile (
   return FALSE;
 }
 
+/**
+  Kind of device a boot option boots from, for the text menu ("HDD: ...").
+  NULL for firmware applications (Shell, Setup) and anything unknown.
+**/
+STATIC
+CONST CHAR16 *
+DeviceTag (
+  IN EFI_DEVICE_PATH_PROTOCOL  *FilePath
+  )
+{
+  EFI_DEVICE_PATH_PROTOCOL  *Node;
+  EFI_DEVICE_PATH_PROTOCOL  *Rest;
+  EFI_HANDLE                Handle;
+  EFI_BLOCK_IO_PROTOCOL     *BlockIo;
+  BOOLEAN                   Storage;
+
+  if ((DevicePathType (FilePath) == BBS_DEVICE_PATH) && (DevicePathSubType (FilePath) == BBS_BBS_DP)) {
+    switch (((BBS_BBS_DEVICE_PATH *)FilePath)->DeviceType) {
+      case BBS_TYPE_FLOPPY:           return SetupStr (SetupStrTagFloppy);
+      case BBS_TYPE_HARDDRIVE:        return SetupStr (SetupStrTagHdd);
+      case BBS_TYPE_CDROM:            return SetupStr (SetupStrTagCd);
+      case BBS_TYPE_USB:              return SetupStr (SetupStrTagUsb);
+      case BBS_TYPE_EMBEDDED_NETWORK:
+      case BBS_TYPE_BEV:              return SetupStr (SetupStrTagNetwork);
+      default:                        return NULL;
+    }
+  }
+
+  Storage = FALSE;
+  for (Node = FilePath; !IsDevicePathEnd (Node); Node = NextDevicePathNode (Node)) {
+    if (DevicePathType (Node) == MESSAGING_DEVICE_PATH) {
+      switch (DevicePathSubType (Node)) {
+        case MSG_USB_DP:
+        case MSG_USB_CLASS_DP:
+        case MSG_USB_WWID_DP:
+          return SetupStr (SetupStrTagUsb);
+        case MSG_MAC_ADDR_DP:
+        case MSG_IPv4_DP:
+        case MSG_IPv6_DP:
+        case MSG_URI_DP:
+          return SetupStr (SetupStrTagNetwork);
+        default:
+          break;
+      }
+    }
+
+    if (DevicePathType (Node) == MEDIA_DEVICE_PATH) {
+      switch (DevicePathSubType (Node)) {
+        case MEDIA_CDROM_DP:
+          return SetupStr (SetupStrTagCd);
+        case MEDIA_HARDDRIVE_DP:
+          Storage = TRUE;
+          break;
+        case MEDIA_PIWG_FW_FILE_DP:
+        case MEDIA_PIWG_FW_VOL_DP:
+          return NULL;          // built into the firmware
+        default:
+          break;
+      }
+    }
+  }
+
+  Rest = FilePath;
+  if (!EFI_ERROR (gBS->LocateDevicePath (&gEfiBlockIoProtocolGuid, &Rest, &Handle)) &&
+      !EFI_ERROR (gBS->HandleProtocol (Handle, &gEfiBlockIoProtocolGuid, (VOID **)&BlockIo)))
+  {
+    return (BlockIo->Media->RemovableMedia && BlockIo->Media->ReadOnly) ? SetupStr (SetupStrTagCd) : SetupStr (SetupStrTagHdd);
+  }
+
+  return Storage ? SetupStr (SetupStrTagHdd) : NULL;
+}
+
 EFI_STATUS
 EFIAPI
 BootMenuAppMain (
@@ -56,6 +129,7 @@ BootMenuAppMain (
   UINTN                         OptCount;
   UINTN                         *Map;       ///< menu index -> option index (MAX_UINTN = setup)
   CONST CHAR16                  **Items;
+  CONST CHAR16                  **Tags;
   UINTN                         Count;
   UINTN                         I;
   UINTN                         Sel;
@@ -64,10 +138,12 @@ BootMenuAppMain (
   CHAR16                        Msg[256];
   BOOLEAN                       Chosen;
 
-  Opt = EfiBootManagerGetLoadOptions (&OptCount, LoadOptionTypeBoot);
+  Tags = NULL;
+  Opt  = EfiBootManagerGetLoadOptions (&OptCount, LoadOptionTypeBoot);
   Map   = AllocateZeroPool ((OptCount + 2) * sizeof (UINTN));
   Items = AllocateZeroPool ((OptCount + 2) * sizeof (CHAR16 *));
-  if ((Map == NULL) || (Items == NULL)) {
+  Tags  = AllocateZeroPool ((OptCount + 2) * sizeof (CHAR16 *));
+  if ((Map == NULL) || (Items == NULL) || (Tags == NULL)) {
     Status = EFI_OUT_OF_RESOURCES;
     goto Done;
   }
@@ -88,6 +164,7 @@ BootMenuAppMain (
 
     Map[Count]   = I;
     Items[Count] = Opt[I].Description;
+    Tags[Count]  = DeviceTag (Opt[I].FilePath);
     Count++;
   }
 
@@ -110,7 +187,7 @@ BootMenuAppMain (
       break;
     }
 
-    Chosen = SetupUiMenu (Ui, SetupStr (SetupStrBootMenuTitle), Count, Items, NULL, SetupStr (SetupStrBootMenuKeys), &Sel);
+    Chosen = SetupUiMenuEx (Ui, SetupStr (SetupStrBootMenuTitle), Count, Items, Tags, NULL, SetupStr (SetupStrBootMenuKeys), &Sel);
     SetupUiClose (Ui);
     if (!Chosen) {
       break;      // Esc: continue the normal boot
@@ -145,6 +222,10 @@ Done:
 
   if (Items != NULL) {
     FreePool ((VOID *)Items);
+  }
+
+  if (Tags != NULL) {
+    FreePool ((VOID *)Tags);
   }
 
   return Status;
