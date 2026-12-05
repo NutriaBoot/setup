@@ -1,0 +1,56 @@
+## @file
+#  BootScreenLib (Tui) - BootLogoLib for NutriaBoot: logo at 38.2% height, a
+#  thin timeout bar under it, what will boot and how to open Setup / the
+#  boot menu. Replaces MdeModulePkg BootLogoLib in the generated platform.
+#
+#  Copyright (c) 2026, NutriaBoot contributors.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010017
+  BASE_NAME      = BootScreenLibTui
+  FILE_GUID      = 6b2e8d40-15c9-4f73-9a68-d2c7f0b31e85
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 1.0
+  LIBRARY_CLASS  = BootLogoLib|DXE_DRIVER UEFI_APPLICATION
+
+[Sources]
+  BootScreen.c
+  BootScreen.h
+  BackendGop.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  SetupPkg/SetupPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib
+  UefiLib
+  PrintLib
+  PcdLib
+  DebugLib
+  DevicePathLib
+  UefiBootManagerLib
+  SetupLangLib
+
+[Protocols]
+  gEfiGraphicsOutputProtocolGuid        ## CONSUMES
+  gEfiBootLogoProtocolGuid              ## SOMETIMES_CONSUMES
+  gEdkiiBootLogo2ProtocolGuid           ## SOMETIMES_CONSUMES
+  gEdkiiPlatformLogoProtocolGuid        ## CONSUMES
+  gEfiBlockIoProtocolGuid               ## SOMETIMES_CONSUMES
+  gEfiHiiFontProtocolGuid               ## CONSUMES
+
+[Guids]
+  gEfiGlobalVariableGuid                ## SOMETIMES_CONSUMES ## Variable:L"BootNext"
+
+[Pcd]
+  gSetupPkgTokenSpaceGuid.PcdBootTriggerMap
+  gSetupPkgTokenSpaceGuid.PcdBootTriggerSetupScanCode
+  gSetupPkgTokenSpaceGuid.PcdBootTriggerBootMenuScanCode
+  gSetupPkgTokenSpaceGuid.PcdBootTriggerButtonNames

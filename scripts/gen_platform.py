@@ -194,6 +194,10 @@ def main():
     tail.append("!include SetupPkg/SetupPkgLibs.dsc.inc")
     if use_vk:
         tail.append("!include VirtualKeyboardPkg/VirtualKeyboardPkgLibs.dsc.inc")
+    # Boot screen: BootLogoLib of SetupPkg in place of the EDK II one (more
+    # specific than the platform's generic BootLogoLib line).
+    tail.append("\n[LibraryClasses.common.DXE_DRIVER]")
+    tail.append("  BootLogoLib|SetupPkg/Library/BootScreenLib/BootScreenLib%s.inf" % ("Gui" if a.ui == "GUI" else "Tui"))
     tail.append("\n[PcdsFixedAtBuild]")
     tail.append('  gSetupPkgTokenSpaceGuid.PcdSetupAppBootDescription|L"EFI Firmware Setup"')
     if a.rotation:
@@ -213,6 +217,8 @@ def main():
         tail.append("  gSetupPkgTokenSpaceGuid.PcdSetupFormSetOrder|" + guid_bytes(SETUP_TEST_FORMSET_GUID))
         if a.ui == "GUI":
             tail.append("  gSetupPkgTokenSpaceGuid.PcdBootTriggerTouchWindowMs|3000")
+            # The QEMU trigger buttons stand for a tablet's volume keys (BIT0, BIT1).
+            tail.append('  gSetupPkgTokenSpaceGuid.PcdBootTriggerButtonNames|L"Vol -;Vol +"')
     tail.append("\n[Components.%s]" % arch)
     tail.append("  SetupPkg/FormBrowserDxe/FormBrowserDxe.inf")
     # With --csm, the applications that boot an option also need the legacy

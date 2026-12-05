@@ -27,6 +27,7 @@ Not yet tested on real hardware.
     SetupPkg/BootMenuApp       one-time boot menu (replaces BootManagerMenuApp)
     SetupPkg/BootTriggerDxe    setup / boot menu hot keys, buttons, touch
     SetupPkg/HwMonitorDxe      optional live hardware monitor
+    SetupPkg/Library/BootScreenLib  boot screen (replaces BootLogoLib)
     SetupPkg/Library           UI back ends (TUI, GUI) and UI strings
     SetupPkg/Test              test drivers used by tests/
     scripts/                   build, platform generation, QEMU harness
@@ -97,6 +98,21 @@ Options of `build-platform.sh`:
 as `edk2-csm` next to the other repositories. It builds the CSM16 binary from
 SeaBIOS (LGPLv3) during the build.
 
+## Boot screen
+
+BootScreenLib replaces the EDK II BootLogoLib in the generated platform. The
+platform logo is placed at 38.2% of the screen height, where Windows places
+the firmware logo, and is reported for BGRT as before. The boot timeout is a
+thin bar under the logo, as wide as the logo. The bottom left says what will
+boot: the name of a boot option an OS registered ("Booting Windows Boot
+Manager"), or the kind of device for an option the firmware created
+("Booting from USB drive"). The bottom right says how to open Setup and the
+boot menu: the hot keys, or, on a platform that names its buttons in
+`PcdBootTriggerButtonNames`, the buttons and touch. With nothing to boot the
+screen says "No bootable device found", shows no bar, and opens the boot
+menu when the timeout ends. GUI builds draw the text in the GUI fonts and
+follow the screen rotation; TUI builds use the console font.
+
 ## Hardware monitor
 
 With `--hwmon`, Main shows the CPU temperature (Intel digital thermal
@@ -137,6 +153,7 @@ argument.
     tests/m9_arch.py            AArch64
     tests/m10_ram.py            memory use
     tests/m11_hwmon.py          --hwinfo and --hwmon
+    tests/m12_boot_screen.py    boot screen texts, nothing to boot
     tests/lang_check.py         language switch (TUI, EN_JA build)
     tests/lang_check_gui.py     language switch (GUI, EN_JA build)
 

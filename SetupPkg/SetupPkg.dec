@@ -59,6 +59,9 @@
   ## Description of the Setup boot option. Use the platform's own description
   #  (e.g. OVMF: L"EFI Firmware Setup") so the option is shared, not duplicated.
   gSetupPkgTokenSpaceGuid.PcdSetupAppBootDescription|L"Setup"|VOID*|0x00000007
+  ## Names of the platform buttons BIT0, BIT1, ... in PcdBootTriggerMap, for the
+  #  boot screen hints, separated by ';' (e.g. L"Vol -;Vol +"). Empty: "Button n".
+  gSetupPkgTokenSpaceGuid.PcdBootTriggerButtonNames|L""|VOID*|0x0000000A
   ## Sampling interval of the live hardware monitor (HwMonitorDxe), milliseconds.
   gSetupPkgTokenSpaceGuid.PcdSetupMonitorIntervalMs|1000|UINT32|0x00000009
 

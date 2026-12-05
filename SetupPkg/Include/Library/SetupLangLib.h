@@ -73,6 +73,19 @@ typedef enum {
   SetupStrBtnDiscardExit,
   SetupStrBtnLoadDefaults,
   SetupStrBootContinue,
+  SetupStrBootingFmt,
+  SetupStrBootingFromFmt,
+  SetupStrNoBootDevice,
+  SetupStrDevInternal,
+  SetupStrDevUsb,
+  SetupStrDevCd,
+  SetupStrDevNetwork,
+  SetupStrDevFloppy,
+  SetupStrDevLegacyFmt,
+  SetupStrHintSetup,
+  SetupStrHintBootMenu,
+  SetupStrHintOrTap,
+  SetupStrButtonFmt,
   SetupStrMax
 } SETUP_STR_ID;
 
