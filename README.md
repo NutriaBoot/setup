@@ -1,4 +1,4 @@
-# edk2-setup (SetupPkg)
+# NutriaBoot Setup (SetupPkg)
 
 Generic UEFI Setup Utility for upstream EDK II: an independent HII Form
 Browser, Setup front end, Boot Menu and boot triggers. Integrated as an
@@ -7,8 +7,8 @@ external package through `PACKAGES_PATH`; **upstream EDK II is not modified**
 
 | Build | UI | Extra |
 | --- | --- | --- |
-| `SETUP_UI=TUI` (PC) | [edk2-tui](https://github.com/mouseos/edk2-tui) `TuiPkg`: Aptio-like text UI, keyboard only, works on serial consoles | — |
-| `SETUP_UI=GUI` (Tablet) | [edk2-gui](https://github.com/mouseos/edk2-gui) `GuiPkg`: Surface-like touch UI | [edk2-virtual-keyboard](https://github.com/mouseos/edk2-virtual-keyboard) |
+| `SETUP_UI=TUI` (PC) | [NutriaBoot/tui](https://github.com/NutriaBoot/tui) `TuiPkg`: Aptio-like text UI, keyboard only, works on serial consoles | — |
+| `SETUP_UI=GUI` (Tablet) | [NutriaBoot/gui](https://github.com/NutriaBoot/gui) `GuiPkg`: Surface-like touch UI | [NutriaBoot/vkbd](https://github.com/NutriaBoot/vkbd) |
 
 Only the selected UI (code, libraries, fonts) is linked in.
 `SETUP_LANG=EN` or `EN_JA` selects the UI languages (one UNI file per language).
@@ -58,10 +58,11 @@ Saving reports each storage that failed; the others are still saved.
 ## Build (WSL / Linux)
 
 ```sh
-git clone --recursive https://github.com/mouseos/edk2-setup
-git clone https://github.com/mouseos/edk2-tui
-git clone https://github.com/mouseos/edk2-gui
-git clone https://github.com/mouseos/edk2-virtual-keyboard
+# The scripts expect these four folders side by side.
+git clone --recursive https://github.com/NutriaBoot/setup edk2-setup
+git clone https://github.com/NutriaBoot/tui edk2-tui
+git clone https://github.com/NutriaBoot/gui edk2-gui
+git clone https://github.com/NutriaBoot/vkbd edk2-virtual-keyboard
 cd edk2-setup
 scripts/build-platform.sh ovmf-x64 TUI DEBUG            # PC
 scripts/build-platform.sh ovmf-x64 GUI DEBUG --lang EN_JA   # tablet
