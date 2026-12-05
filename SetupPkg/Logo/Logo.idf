@@ -1,0 +1,11 @@
+// /** @file
+// NutriaBoot logo image (rendered from NutriaBoot.svg by make_logo.py).
+//
+// Copyright (c) 2016 - 2018, Intel Corporation. All rights reserved.<BR>
+// Copyright (c) 2026, NutriaBoot contributors.
+//
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+//
+// **/
+
+#image IMG_LOGO NutriaBoot.bmp

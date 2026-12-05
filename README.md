@@ -28,6 +28,7 @@ Not yet tested on real hardware.
     SetupPkg/BootTriggerDxe    setup / boot menu hot keys, buttons, touch
     SetupPkg/HwMonitorDxe      optional live hardware monitor
     SetupPkg/Library/BootScreenLib  boot screen (replaces BootLogoLib)
+    SetupPkg/Logo              NutriaBoot logo driver (replaces LogoDxe)
     SetupPkg/Library           UI back ends (TUI, GUI) and UI strings
     SetupPkg/Test              test drivers used by tests/
     scripts/                   build, platform generation, QEMU harness
@@ -99,6 +100,11 @@ as `edk2-csm` next to the other repositories. It builds the CSM16 binary from
 SeaBIOS (LGPLv3) during the build.
 
 ## Boot screen
+
+The generated platform shows the NutriaBoot logo (`SetupPkg/Logo`, the
+EDK II LogoDxe with its image replaced). `NutriaBoot.bmp` is rendered from
+`NutriaBoot.svg` by `make_logo.py` (cairosvg and Pillow); replace both for a
+product logo.
 
 BootScreenLib replaces the EDK II BootLogoLib in the generated platform. The
 platform logo is placed at 38.2% of the screen height, where Windows places

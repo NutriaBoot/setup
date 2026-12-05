@@ -28,6 +28,8 @@ REMOVE = [
     "MdeModulePkg/Universal/DisplayEngineDxe/DisplayEngineDxe.inf",
     "MdeModulePkg/Application/UiApp/UiApp.inf",
     "MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenuApp.inf",
+    # The platform logo becomes the NutriaBoot logo (SetupPkg/Logo).
+    "MdeModulePkg/Logo/LogoDxe.inf",
 ]
 
 # --csm (edk2-csm / CsmPkg): legacy BIOS boot through SeaBIOS as CSM16.
@@ -221,6 +223,7 @@ def main():
             tail.append('  gSetupPkgTokenSpaceGuid.PcdBootTriggerButtonNames|L"Vol -;Vol +"')
     tail.append("\n[Components.%s]" % arch)
     tail.append("  SetupPkg/FormBrowserDxe/FormBrowserDxe.inf")
+    tail.append("  SetupPkg/Logo/LogoDxe.inf")
     # With --csm, the applications that boot an option also need the legacy
     # boot support (each module has its own UefiBootManagerLib instance).
     app_libs = "    <LibraryClasses>\n      NULL|CsmPkg/Library/LegacyBootManagerLib/LegacyBootManagerLib.inf\n" if a.csm else ""
@@ -249,6 +252,7 @@ def main():
     fdf = process_includes(fdf, a.edk2, roots, a.out, pkg, fdf_handler, seen, os.path.dirname(fdf_rel))
     fdf = fdf_handler(fdf)
     infs = ["INF  SetupPkg/FormBrowserDxe/FormBrowserDxe.inf",
+            "INF  SetupPkg/Logo/LogoDxe.inf",
             "INF  FILE_GUID = %s %s" % (SETUP_APP_FILE_GUID, setup_inf),
             "INF  SetupPkg/BootMenuApp/BootMenuApp.inf",
             "INF  SetupPkg/BootTriggerDxe/BootTriggerDxe.inf"]
