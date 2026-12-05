@@ -1,133 +1,148 @@
-# NutriaBoot Setup (SetupPkg)
+# NutriaBoot Setup
 
-Generic UEFI Setup Utility for upstream EDK II: an independent HII Form
-Browser, Setup front end, Boot Menu and boot triggers. Integrated as an
-external package through `PACKAGES_PATH`; **upstream EDK II is not modified**
-(not even platform files: a derived platform DSC/FDF is generated).
+NutriaBoot is a firmware setup utility for EDK II. This repository holds
+SetupPkg: an HII form browser, the setup front end, a one-time boot menu and
+boot triggers. The user interface comes from one of two separate packages,
+chosen at build time:
 
-| Build | UI | Extra |
-| --- | --- | --- |
-| `SETUP_UI=TUI` (PC) | [NutriaBoot/tui](https://github.com/NutriaBoot/tui) `TuiPkg`: Aptio-like text UI, keyboard only, works on serial consoles | — |
-| `SETUP_UI=GUI` (Tablet) | [NutriaBoot/gui](https://github.com/NutriaBoot/gui) `GuiPkg`: Surface-like touch UI | [NutriaBoot/vkbd](https://github.com/NutriaBoot/vkbd) |
+- [tui](https://github.com/NutriaBoot/tui) (TuiPkg): text mode, keyboard
+  only, also on serial consoles. For PCs.
+- [gui](https://github.com/NutriaBoot/gui) (GuiPkg): graphics mode for touch
+  screens, also usable with a mouse or a keyboard. For tablets, together with
+  the on-screen keyboard in [vkbd](https://github.com/NutriaBoot/vkbd).
 
-Only the selected UI (code, libraries, fonts) is linked in.
-`SETUP_LANG=EN` or `EN_JA` selects the UI languages (one UNI file per language).
+Upstream EDK II is not modified. The packages are added through
+`PACKAGES_PATH`, and the build scripts derive a platform DSC/FDF from the
+upstream one instead of editing it.
 
-## Components
+## Status
 
-| Path | What |
-| --- | --- |
-| `SetupPkg/FormBrowserDxe` | Independent Form Browser. Produces `EFI_FORM_BROWSER2_PROTOCOL` (SendForm, BrowserCallback), `EFI_HII_POPUP_PROTOCOL` and the EDK II browser extension protocols. Replaces SetupBrowserDxe + DisplayEngineDxe; does not need `EDKII_FORM_DISPLAY_ENGINE_PROTOCOL`. |
-| `SetupPkg/Include/Library/SetupUiLib.h` | Boundary between engine (HII semantics) and UI (rendering only) |
-| `SetupPkg/Library/SetupUiTuiLib`, `SetupUiGuiLib` | The two UI instances |
-| `SetupPkg/Library/SetupLangLib` | Localized UI strings (`Lang/<lang>.uni`); EN_JA also registers Japanese console glyphs |
-| `SetupPkg/SetupApp` | Setup front end (replaces UiApp): Main (system info, date/time, language), Advanced (every platform-setup formset), Boot (BootOrder, timeout, boot once), Save & Exit |
-| `SetupPkg/BootMenuApp` | One-time boot menu (replaces BootManagerMenuApp); BootOrder is never changed |
-| `SetupPkg/BootTriggerDxe` | Setup/Boot Menu keys (Key####, default F2/F12) and platform buttons / boot-screen touch as triggers (`BootTriggerPlatformLib`, `PcdBootTriggerMap`) |
-| `SetupPkg/HwMonitorDxe` | Optional live hardware monitor on Main (`SETUP_MONITOR_PROTOCOL`): CPU temperature (Intel DTS / AMD Zen), CPU clock (APERF/MPERF), memory in use, uptime, board sensors |
-| `SetupPkg/Include/Protocol/SetupMonitor.h` | Monitor protocol, and `SETUP_SENSOR_PROTOCOL`: the plug-in point for board sensors (fans, voltages, temperatures from a Super I/O or EC) |
-| `SetupPkg/Test/SetupTestDxe` | HII test driver used by the acceptance tests |
-| `SetupPkg/Test/SensorTestDxe` | Test sensors for the monitor (QEMU has none) |
-| `scripts/` | build, platform generation, QEMU harness, measurements |
-| `tests/` | QEMU acceptance tests |
+Tested on QEMU (OVMF X64, ArmVirtQemu AArch64). IA32 is compile-tested only.
+Not yet tested on real hardware.
 
-### Form Browser coverage
+## Contents
 
-IFR: formset/form/form-map, goto (REF1-5, other formsets, device path),
-subtitle, text, action, reset button, checkbox, oneof, numeric (incl. EDK II
-bit fields), string, password (driver callback protocol), orderedlist, date,
-time; suppressif, grayoutif, disableif, default (constant, expression,
-option/checkbox flags, callback), value, read/write, rule, inconsistentif,
-nosubmitif, warningif, refresh; varstore (buffer), efivarstore, name/value,
-and the pre-UEFI 2.3.1 EFI variable storage (one variable per question).
-Expressions: every IFR expression opcode - constants, question references
-(questionref 1/2/3 incl. device path and formset GUID forms), equality lists,
-logic, comparison, arithmetic, bitwise, conditional, map, string ops
-(catenate, mid, find, token, span, length, to-lower/upper/string/uint/
-boolean), match (wildcards) and match2 (EFI_REGULAR_EXPRESSION_PROTOCOL),
-get/set on any varstore or the real time clock, rule-ref, security.
-Operand order and Undefined results follow the EDK II reference browser.
+    SetupPkg/FormBrowserDxe    HII form browser
+    SetupPkg/SetupApp          setup front end (replaces UiApp)
+    SetupPkg/BootMenuApp       one-time boot menu (replaces BootManagerMenuApp)
+    SetupPkg/BootTriggerDxe    setup / boot menu hot keys, buttons, touch
+    SetupPkg/HwMonitorDxe      optional live hardware monitor
+    SetupPkg/Library           UI back ends (TUI, GUI) and UI strings
+    SetupPkg/Test              test drivers used by tests/
+    scripts/                   build, platform generation, QEMU harness
+    tests/                     QEMU tests
 
-An expression that cannot be evaluated (e.g. map without a matching entry,
-match2 without a regular expression driver) leaves the question read-only
-and marked; it is never saved by guess. A formset with parse errors is never
+FormBrowserDxe produces `EFI_FORM_BROWSER2_PROTOCOL`, `EFI_HII_POPUP_PROTOCOL`
+and the EDK II form browser extension protocols, and replaces SetupBrowserDxe
+and DisplayEngineDxe. The browser and the user interface meet at
+`SetupPkg/Include/Library/SetupUiLib.h`; only the selected interface is linked.
+
+The boot menu boots the chosen entry once and does not change `BootOrder`.
+Boot triggers map platform buttons and a touch on the boot screen to "open
+setup", "open boot menu" or "continue boot" (`PcdBootTriggerMap`,
+`BootTriggerPlatformLib`).
+
+## Form browser coverage
+
+All IFR statements and expressions of the UEFI specification, including
+`match2` (through `EFI_REGULAR_EXPRESSION_PROTOCOL`), `get` / `set`,
+`questionref3` with device path and formset GUID, EDK II bit-field varstores,
+name/value storage and the per-question EFI variable storage of UEFI versions
+before 2.3.1. Operand order and undefined results follow the EDK II browser.
+
+A question whose condition or value cannot be evaluated is shown read-only
+and is never saved. A formset with parse errors is never saved. When saving
+fails for some storages, the browser reports which ones; the others are
 saved.
 
-Saving reports each storage that failed; the others are still saved.
+## Building
 
-## Build (Linux)
+Linux is required (on Windows, use WSL). On Debian or Ubuntu:
 
-Requirements (Ubuntu / Debian names): `build-essential uuid-dev nasm acpica-tools
-python3 git`, and `gcc-aarch64-linux-gnu` for AArch64. Windows: use WSL.
+    sudo apt install build-essential uuid-dev nasm acpica-tools python3 git \
+        gcc-aarch64-linux-gnu
 
-```sh
-# The scripts expect these four folders side by side.
-git clone --recursive https://github.com/NutriaBoot/setup edk2-setup
-git clone https://github.com/NutriaBoot/tui edk2-tui
-git clone https://github.com/NutriaBoot/gui edk2-gui
-git clone https://github.com/NutriaBoot/vkbd edk2-virtual-keyboard
-cd edk2-setup
-scripts/build-platform.sh ovmf-x64 TUI DEBUG                # PC
-scripts/build-platform.sh ovmf-x64 GUI DEBUG --lang EN_JA   # tablet
-scripts/build-platform.sh ovmf-x64 GUI DEBUG --rotation 90  # portrait panel
-scripts/build-platform.sh armvirt-aarch64 TUI DEBUG
-```
+Clone the four repositories side by side; the scripts expect these
+directory names:
 
-Upstream EDK II is the `edk2` submodule, pinned to edk2-stable202611; the
-first build also builds its BaseTools. Output goes to `../workspace`
-(`$EDK2_UI_WORKSPACE` overrides it; under WSL with the sources on a Windows
-drive, `~/.cache/edk2-ui-ws` is used because `/mnt/...` is slow), e.g.
-`workspace/Build/SetupOvmfX64TUI/DEBUG_GCC/FV/OVMF.fd`.
+    git clone --recursive https://github.com/NutriaBoot/setup edk2-setup
+    git clone https://github.com/NutriaBoot/tui edk2-tui
+    git clone https://github.com/NutriaBoot/gui edk2-gui
+    git clone https://github.com/NutriaBoot/vkbd edk2-virtual-keyboard
 
-`--test` adds DriverSample, SetupTestDxe and QEMU trigger buttons.
+Build a platform:
 
-Optional, both UIs:
+    cd edk2-setup
+    scripts/build-platform.sh ovmf-x64 TUI DEBUG
+    scripts/build-platform.sh ovmf-x64 GUI DEBUG
+    scripts/build-platform.sh armvirt-aarch64 TUI DEBUG
 
-| Option | Main shows |
-| --- | --- |
-| `--hwinfo` (`PcdSetupHwInfo`) | processor ("2 × name" with two sockets), cores / threads, speed, memory size / type / speed, memory slots, system, motherboard, BIOS version (SMBIOS, CPUID, MP services) |
-| `--hwmon` (adds `HwMonitorDxe`) | a live monitor, updated every `PcdSetupMonitorIntervalMs` (1 s): GUI tiles with value and graph, TUI lines with a meter. Items appear only when the hardware reports them. With several processor packages, one temperature per package (read on a processor of that package through MP services; AMD: hottest die of the package). |
+Upstream EDK II is the `edk2` submodule (edk2-stable202611). The first build
+also builds the EDK II BaseTools. Output goes to `../workspace`, for example
+`../workspace/Build/SetupOvmfX64TUI/DEBUG_GCC/FV/OVMF.fd`. Set
+`EDK2_UI_WORKSPACE` to use another directory. Under WSL with the sources on
+a Windows drive (`/mnt/...`), `~/.cache/edk2-ui-ws` is used by default,
+since building on `/mnt` is slow.
 
-Fan speeds, voltages and board temperatures depend on the board's Super I/O
-or EC. A platform driver reports them by installing a `SETUP_SENSOR_PROTOCOL`
-(`Read` returns name, kind, value, gauge range and warning limits); every
-instance is shown. Any form can place the monitor with a GUID opcode of
-`SETUP_IFR_MONITOR_GUID`; SetupApp puts it at the top of Main.
+Options of `build-platform.sh`:
 
-## Tests (QEMU)
+    --lang EN | EN_JA         user interface languages (default EN)
+    --rotation 0|90|180|270   screen rotation, GUI only
+    --hwinfo                  show processor, memory, board and BIOS on Main
+    --hwmon                   show a live hardware monitor on Main
+    --test                    add the test drivers used by tests/
 
-The tests drive QEMU (`qemu-system-x86_64` / `qemu-system-aarch64` in `PATH`)
-with Python 3 (`pip install pillow` for the GUI tests). They take a firmware
-directory: build with `--test`, then copy the images there with
-`scripts/collect-fw.sh`.
+## Hardware monitor
 
-```sh
-scripts/build-platform.sh ovmf-x64 TUI DEBUG --test
-scripts/collect-fw.sh ovmf-x64 TUI DEBUG        # -> out/fw/ovmf-x64-tui-debug
-python3 tests/m3_form_browser.py out/fw/ovmf-x64-tui-debug
-```
+With `--hwmon`, Main shows the CPU temperature (Intel digital thermal
+sensor, AMD family 17h and later), the effective CPU clock, firmware memory
+in use and the time since power-on, refreshed every second
+(`PcdSetupMonitorIntervalMs`). Systems with several processor packages get
+one temperature per package. Items the hardware does not report are left
+out.
 
-Upstream OVMF for `m0_boot.py`: `scripts/build.sh OvmfPkg/OvmfPkgX64.dsc X64 DEBUG`,
-then `scripts/collect-fw.sh --upstream OvmfX64 X64 DEBUG ovmf-x64`.
+Fan speeds, voltages and board temperatures are read by the Super I/O or
+embedded controller of each board. A platform driver reports them by
+installing `SETUP_SENSOR_PROTOCOL`
+(`SetupPkg/Include/Protocol/SetupMonitor.h`); every reading is shown. A form
+places the monitor with a GUID opcode of `SETUP_IFR_MONITOR_GUID`.
 
+## Testing
 
-| Test | Milestone |
-| --- | --- |
-| `tests/m0_boot.py` | upstream OVMF unmodified boots |
-| `edk2-tui/tests/m2_tui_sample.py` | TuiPkg sample, keyboard only |
-| `tests/m3_form_browser.py` | edit, validate, save, reboot, discard |
-| `tests/m4_boot_menu.py` | F12 menu, boot once (BootOrder unchanged), Setup round trip, BootOrder edit |
-| `edk2-gui/tests/m5_gui_sample.py`, `tests/m5_setup_gui.py` | GUI by touch only |
-| `tests/m5_gui_keyboard.py` | GUI by keyboard only, no pointer device (desktop): Boot Menu, Setup edits, save prompt |
-| `edk2-virtual-keyboard/tests/m6_vk.py` | on-screen keyboard in the UEFI Shell |
-| `tests/m7_tablet.py` | buttons / touch open Boot Menu and Setup; strings and passwords with the on-screen keyboard |
-| `tests/m8_hii.py` | HII compatibility (callbacks, password, dynamic forms, varstores, save failure, defaults, DriverSample) |
-| `tests/m8_expr.py` | map, match, match2, token, span, get, set, questionref3 (GUID / device path), pre-2.3.1 EFI variable storage |
-| `tests/m9_arch.py` | AArch64 (ArmVirtQemu) |
-| `tests/m11_hwmon.py` | `--hwinfo --hwmon`: hardware rows and the live monitor (test sensors) update without input, TUI and GUI |
-| `tests/lang_check.py`, `tests/lang_check_gui.py` | Main > Language switches the UI to Japanese (EN_JA builds) |
-| `scripts/measure.sh` + `scripts/size_report.py`, `tests/m10_ram.py` | RELEASE size and RAM; results in [docs/measurements.md](docs/measurements.md) |
+The tests run the firmware in QEMU and drive it through the serial console,
+the QEMU monitor and the debug port. They need `qemu-system-x86_64`,
+`qemu-system-aarch64` and Python 3 with Pillow.
+
+    scripts/build-platform.sh ovmf-x64 TUI DEBUG --test
+    scripts/collect-fw.sh ovmf-x64 TUI DEBUG
+    python3 tests/m3_form_browser.py out/fw/ovmf-x64-tui-debug
+
+`collect-fw.sh` copies the flash images and the UEFI Shell to
+`out/fw/<platform>-<ui>-<target>`, the directory every test takes as its
+argument.
+
+    tests/m0_boot.py            upstream OVMF boots (reference build)
+    tests/m3_form_browser.py    edit, validate, save, discard, persistence
+    tests/m4_boot_menu.py       boot menu, one-time boot, boot order
+    tests/m5_setup_gui.py       GUI with touch only
+    tests/m5_gui_keyboard.py    GUI with keyboard only
+    tests/m7_tablet.py          buttons, touch, on-screen keyboard
+    tests/m8_hii.py             callbacks, passwords, varstores, defaults
+    tests/m8_expr.py            IFR expressions, legacy variable storage
+    tests/m9_arch.py            AArch64
+    tests/m10_ram.py            memory use
+    tests/m11_hwmon.py          --hwinfo and --hwmon
+    tests/lang_check.py         language switch (TUI, EN_JA build)
+    tests/lang_check_gui.py     language switch (GUI, EN_JA build)
+
+GUI tests need a GUI build; `m0_boot.py` takes upstream OVMF, built with
+`scripts/build.sh OvmfPkg/OvmfPkgX64.dsc X64 DEBUG` and copied with
+`scripts/collect-fw.sh --upstream OvmfX64 X64 DEBUG ovmf-x64`.
+
+Flash and memory sizes compared with upstream are in
+[docs/measurements.md](docs/measurements.md) (`scripts/measure.sh`,
+`scripts/size_report.py`).
 
 ## License
 
-BSD-2-Clause-Patent. See `License.txt`.
+BSD-2-Clause-Patent. See [License.txt](License.txt).
