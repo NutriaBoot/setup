@@ -15,6 +15,7 @@
 #include <Library/SetupLangLib.h>
 #include <Library/TuiLib.h>
 #include <Library/BaseLib.h>
+#include <Library/PrintLib.h>
 #include <Library/BaseMemoryLib.h>
 #include <Library/MemoryAllocationLib.h>
 #include <Library/UefiBootServicesTableLib.h>
@@ -693,6 +694,74 @@ OnMenu (
   }
 }
 
+/** Text Count spaces wide (Width = display columns of Text), centred. */
+STATIC
+CHAR16 *
+Centered (
+  IN CONST CHAR16  *Text,
+  IN INT32         Width
+  )
+{
+  INT32   Pad;
+  UINTN   Size;
+  CHAR16  *Buf;
+  INT32   I;
+
+  Pad  = MAX (0, (Width - TuiStrWidth (Text)) / 2);
+  Size = (StrLen (Text) + (UINTN)Pad + 1) * sizeof (CHAR16);
+  Buf  = AllocateZeroPool (Size);
+  if (Buf != NULL) {
+    for (I = 0; I < Pad; I++) {
+      Buf[I] = L' ';
+    }
+
+    StrCatS (Buf, Size / sizeof (CHAR16), Text);
+  }
+
+  return Buf;
+}
+
+/** A framed column box of Width x Height. */
+STATIC
+TUI_WIDGET *
+Box (
+  IN INT32  Width,
+  IN INT32  Height
+  )
+{
+  TUI_WIDGET  *B;
+
+  B         = TuiContainerNew (TuiDirColumn, 0);
+  B->Flags |= TUI_WF_FRAME;
+  B->PrefW  = Width;
+  B->PrefH  = Height;
+  return B;
+}
+
+/** Black space around the boot menu box. */
+STATIC
+TUI_WIDGET *
+Space (
+  IN BOOLEAN  Wide
+  )
+{
+  TUI_WIDGET  *W;
+
+  W = TuiLabelNew (L"", TuiRolePanel);
+  if (Wide) {
+    W->PrefW = TUI_SIZE_FILL;
+  } else {
+    W->PrefH = TUI_SIZE_FILL;
+  }
+
+  return W;
+}
+
+/**
+  Boot menu: one box in the middle of a black screen, as PC firmware does:
+  the prompt, the devices (Enter Setup last, in angle brackets) and three
+  lines on how to use it.
+**/
 BOOLEAN
 EFIAPI
 SetupUiMenu (
@@ -705,55 +774,101 @@ SetupUiMenu (
   IN OUT UINTN         *Index
   )
 {
-  TUI_WIDGET  *Root;
-  TUI_WIDGET  *Mid;
-  TUI_WIDGET  *Menu;
-  MENU_CTX    M;
-  TUI_WIDGET  *Pad;
+  TUI_WIDGET    *Root;
+  TUI_WIDGET    *Mid;
+  TUI_WIDGET    *Col;
+  TUI_WIDGET    *B;
+  TUI_WIDGET    *Menu;
+  MENU_CTX      M;
+  CONST CHAR16  *Lines[3];
+  CHAR16        **Shown;
+  CHAR16        *Text;
+  UINT8         Saved[TuiRoleMax];
+  INT32         Inner;
+  INT32         ListH;
+  UINTN         I;
+  UINTN         Size;
 
   DropLastPage (C);
   ZeroMem (&M, sizeof (M));
-  M.C    = C;
-  M.Help = Help;
-  Root   = TuiContainerNew (TuiDirColumn, 0);
-  TuiSetHandler (Root, OnMenu, &M);
-  TuiAppend (Root, TuiLabelNew (Title, TuiRoleTitle));
-  Pad        = TuiLabelNew (L"", TuiRoleNormal);
-  Pad->PrefH = TUI_SIZE_FILL;
-  TuiAppend (Root, Pad);
-  Mid        = TuiContainerNew (TuiDirRow, 0);
-  Mid->PrefH = (INT32)MIN (Count + 2, (UINTN)MAX (C->Screen.Rows - 8, 3));
-  TuiAppend (Root, Mid);
-  Pad        = TuiLabelNew (L"", TuiRoleNormal);
-  Pad->PrefW = TUI_SIZE_FILL;
-  TuiAppend (Mid, Pad);
-  Menu         = TuiMenuNew (Count, Items, *Index);
-  Menu->Flags |= TUI_WF_FRAME;
-  Menu->PrefW  = TUI_SIZE_FILL;
-  Menu->Weight = 3;
-  TuiSetTitle (Menu, Title);
-  TuiAppend (Mid, Menu);
-  Pad        = TuiLabelNew (L"", TuiRoleNormal);
-  Pad->PrefW = TUI_SIZE_FILL;
-  TuiAppend (Mid, Pad);
-  Pad        = TuiLabelNew (L"", TuiRoleNormal);
-  Pad->PrefH = TUI_SIZE_FILL;
-  TuiAppend (Root, Pad);
-  if (Help != NULL) {
-    // Only when there is something to say about the entries.
-    M.HelpView        = TuiTextViewNew (TuiRolePanel);
-    M.HelpView->PrefH = 3;
-    TuiAppend (Root, M.HelpView);
+  M.C      = C;
+  M.Help   = Help;
+  Lines[0] = SetupStr (SetupStrBootMenuHelpMove);
+  Lines[1] = SetupStr (SetupStrBootMenuHelpEnter);
+  Lines[2] = SetupStr (SetupStrBootMenuHelpEsc);
+
+  // Entries indented by one column; Enter Setup as <Enter Setup>.
+  Shown = AllocateZeroPool ((Count + 1) * sizeof (CHAR16 *));
+  if (Shown == NULL) {
+    return FALSE;
   }
 
-  TuiAppend (Root, TuiLabelNew ((Footer != NULL) ? Footer : L"\x2191\x2193:Select  Enter:Boot  ESC:Exit", TuiRoleStatus));
-  if ((M.HelpView != NULL) && (*Index < Count) && (Help[*Index] != NULL)) {
-    TuiSetText (M.HelpView, Help[*Index]);
+  Inner = TuiStrWidth (SetupStr (SetupStrBootMenuPrompt));
+  for (I = 0; I < Count; I++) {
+    Size     = (StrLen (Items[I]) + 4) * sizeof (CHAR16);
+    Shown[I] = AllocateZeroPool (Size);
+    if (Shown[I] != NULL) {
+      UnicodeSPrint (Shown[I], Size, (StrCmp (Items[I], SetupStr (SetupStrEnterSetup)) == 0) ? L" <%s>" : L" %s", Items[I]);
+      Inner = MAX (Inner, TuiStrWidth (Shown[I]) + 1);
+    }
   }
+
+  for (I = 0; I < ARRAY_SIZE (Lines); I++) {
+    Inner = MAX (Inner, TuiStrWidth (Lines[I]));
+  }
+
+  Inner = MIN (MAX (Inner + 2, 40), C->Screen.Cols - 6);
+  ListH = (INT32)MIN (Count, (UINTN)MAX (C->Screen.Rows - 14, 3));
+
+  // This screen's colours: white on blue in the box, black around it.
+  CopyMem (Saved, C->Screen.Theme.Attr, sizeof (Saved));
+  C->Screen.Theme.Attr[TuiRoleNormal] = EFI_TEXT_ATTR (EFI_WHITE, EFI_BLUE);
+  C->Screen.Theme.Attr[TuiRoleFocus]  = EFI_TEXT_ATTR (EFI_BLUE, EFI_LIGHTGRAY);
+  C->Screen.Theme.Attr[TuiRoleBorder] = EFI_TEXT_ATTR (EFI_WHITE, EFI_BLUE);
+  C->Screen.Theme.Attr[TuiRolePanel]  = EFI_TEXT_ATTR (EFI_LIGHTGRAY, EFI_BLACK);
+
+  Root = TuiContainerNew (TuiDirColumn, 0);
+  TuiSetHandler (Root, OnMenu, &M);
+  TuiAppend (Root, Space (FALSE));
+  Mid        = TuiContainerNew (TuiDirRow, 0);
+  Mid->PrefH = 3 + (ListH + 2) + 5;
+  TuiAppend (Root, Mid);
+  TuiAppend (Root, Space (FALSE));
+  TuiAppend (Mid, Space (TRUE));
+  Col        = TuiContainerNew (TuiDirColumn, 0);
+  Col->PrefW = Inner + 2;
+  TuiAppend (Mid, Col);
+  TuiAppend (Mid, Space (TRUE));
+
+  B    = Box (Inner + 2, 3);
+  Text = Centered (SetupStr (SetupStrBootMenuPrompt), Inner);
+  TuiAppend (B, TuiLabelNew ((Text != NULL) ? Text : L"", TuiRoleNormal));
+  TuiAppend (Col, B);
+  if (Text != NULL) {
+    FreePool (Text);
+  }
+
+  Menu         = TuiMenuNew (Count, (CONST CHAR16 **)Shown, *Index);
+  Menu->Flags |= TUI_WF_FRAME;
+  Menu->PrefW  = Inner + 2;
+  Menu->PrefH  = ListH + 2;
+  TuiAppend (Col, Menu);
+
+  B = Box (Inner + 2, 5);
+  for (I = 0; I < ARRAY_SIZE (Lines); I++) {
+    Text = Centered (Lines[I], Inner);
+    TuiAppend (B, TuiLabelNew ((Text != NULL) ? Text : L"", TuiRoleNormal));
+    if (Text != NULL) {
+      FreePool (Text);
+    }
+  }
+
+  TuiAppend (Col, B);
 
   C->Screen.Root  = Root;
   C->Screen.Focus = NULL;
   TuiSetFocus (&C->Screen, Menu);
+  TuiInvalidate (&C->Screen);
   TuiRun (&C->Screen, 0);
   C->Screen.Root  = NULL;
   C->Screen.Focus = NULL;
@@ -762,5 +877,14 @@ SetupUiMenu (
   }
 
   TuiWidgetFree (Root);
+  CopyMem (C->Screen.Theme.Attr, Saved, sizeof (Saved));
+  TuiInvalidate (&C->Screen);
+  for (I = 0; I < Count; I++) {
+    if (Shown[I] != NULL) {
+      FreePool (Shown[I]);
+    }
+  }
+
+  FreePool (Shown);
   return M.Ok;
 }

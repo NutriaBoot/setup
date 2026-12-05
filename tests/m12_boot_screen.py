@@ -61,7 +61,7 @@ try:
     opened = [ln for ln in m.wait_log("Booting BootMenuApp", timeout=30)]
     expect(bool(opened), "the boot menu opens by itself when the timeout ends")
     if ui == "TUI":
-        expect(m.screen_has("Enter:Boot", timeout=10), "the boot menu is on screen")
+        expect(m.screen_has("Please select boot device", timeout=10), "the boot menu is on screen")
 finally:
     m.stop()
 print("PASS m12_boot_screen")

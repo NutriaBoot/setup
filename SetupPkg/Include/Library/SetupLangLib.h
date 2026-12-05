@@ -86,6 +86,10 @@ typedef enum {
   SetupStrHintBootMenu,
   SetupStrHintOrTap,
   SetupStrButtonFmt,
+  SetupStrBootMenuPrompt,
+  SetupStrBootMenuHelpMove,
+  SetupStrBootMenuHelpEnter,
+  SetupStrBootMenuHelpEsc,
   SetupStrMax
 } SETUP_STR_ID;
 

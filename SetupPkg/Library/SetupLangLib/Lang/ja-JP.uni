@@ -74,3 +74,7 @@
 #string STR_HINT_BOOT_MENU     #language ja-JP "ブートメニュー"
 #string STR_HINT_OR_TAP        #language ja-JP "またはタップ"
 #string STR_BUTTON_FMT         #language ja-JP "ボタン%u"
+#string STR_BOOT_MENU_PROMPT     #language ja-JP "起動するデバイスを選んでください:"
+#string STR_BOOT_MENU_HELP_MOVE  #language ja-JP "↑↓ で選択"
+#string STR_BOOT_MENU_HELP_ENTER #language ja-JP "Enter で起動"
+#string STR_BOOT_MENU_HELP_ESC   #language ja-JP "Esc で通常起動"
