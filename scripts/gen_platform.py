@@ -30,7 +30,26 @@ REMOVE = [
     "MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenuApp.inf",
 ]
 
-SETUP_APP_FILE_GUID = "462CAA21-7614-4503-836E-8AB6F4662331"
+# --csm (edk2-csm / CsmPkg): legacy BIOS boot through SeaBIOS as CSM16.
+# The CSM needs the 8254 PIT / 8259 PIC timer and a VBE-based GOP (BiosVideo)
+# instead of the local APIC timer and the QEMU video driver.
+CSM_REMOVE = [
+    "OvmfPkg/LocalApicTimerDxe/LocalApicTimerDxe.inf",
+    "OvmfPkg/QemuVideoDxe/QemuVideoDxe.inf",
+]
+CSM_DXE = [
+    "CsmPkg/8259InterruptControllerDxe/8259.inf",
+    "CsmPkg/8254TimerDxe/8254Timer.inf",
+    "CsmPkg/LegacyBiosDxe/LegacyBiosDxe.inf",
+    "CsmPkg/BiosVideoDxe/VideoDxe.inf",
+    "MdeModulePkg/Universal/MemoryTest/NullMemoryTestDxe/NullMemoryTestDxe.inf",
+]
+CSM_BDS_LIBS = [
+    "NULL|CsmPkg/Library/CsmSupportLibQemu/CsmSupportLib.inf",
+    "NULL|CsmPkg/Library/LegacyBootManagerLib/LegacyBootManagerLib.inf",
+]
+
+SETUP_APP_FILE_GUID ="462CAA21-7614-4503-836E-8AB6F4662331"
 BOOT_MENU_APP_GUID = "9f2a61c4-d83b-4e05-a7c6-1b48e0f3d27a"
 SETUP_TEST_FORMSET_GUID = "3c1f9e27-8d45-4b06-a972-5e0dc3186fb4"
 
@@ -115,12 +134,18 @@ def main():
                     help="Main shows the hardware (processor, memory, board, BIOS)")
     ap.add_argument("--hwmon", action="store_true",
                     help="Main shows a live hardware monitor (temperature, memory in use, sensors)")
+    ap.add_argument("--csm", action="store_true",
+                    help="legacy BIOS boot (CsmPkg from edk2-csm; x86 OVMF only)")
     ap.add_argument("--roots", default="", help="extra package roots (colon separated)")
     a = ap.parse_args()
+    if a.csm:
+        if not a.platform.startswith("ovmf-"):
+            sys.exit("gen_platform: --csm is for the x86 OVMF platforms only")
+        REMOVE.extend(CSM_REMOVE)
 
     dsc_rel, fdf_rel, arch = PLATFORMS[a.platform]
     roots = [r for r in a.roots.split(":") if r]
-    name = "Setup" + a.platform.replace("-", "_").title().replace("_", "") + a.ui
+    name = "Setup" + a.platform.replace("-", "_").title().replace("_", "") + a.ui + ("Csm" if a.csm else "")
     pkg = "SetupPlatform"
     out_pkg = os.path.join(a.out, pkg)
     os.makedirs(out_pkg, exist_ok=True)
@@ -144,6 +169,15 @@ def main():
     dsc = open(os.path.join(a.edk2, dsc_rel), encoding="utf-8", errors="replace").read()
     dsc = process_includes(dsc, a.edk2, roots, a.out, pkg, dsc_handler, seen, os.path.dirname(dsc_rel))
     dsc = dsc_handler(dsc)
+    if a.csm:
+        # Legacy option ROMs need their BARs below 4 GiB.
+        dsc = re.sub(r"(PcdPciMmio64Size\s*\|\s*)0x[0-9A-Fa-f]+", r"\g<1>0x0", dsc)
+        # The CSM platform support and the legacy boot options live in BdsDxe.
+        m = re.search(r"^(\s*)MdeModulePkg/Universal/BdsDxe/BdsDxe\.inf\s*\{[^}]*?<LibraryClasses>[ \t]*\n",
+                      dsc, flags=re.M | re.S)
+        if not m:
+            sys.exit("gen_platform: BdsDxe has no <LibraryClasses> block in %s" % dsc_rel)
+        dsc = dsc[:m.end()] + "".join(m.group(1) + "    " + lib + "\n" for lib in CSM_BDS_LIBS) + dsc[m.end():]
     dsc = re.sub(r"(PLATFORM_NAME\s*=\s*)\S+", r"\g<1>" + name, dsc, count=1)
     dsc = re.sub(r"(OUTPUT_DIRECTORY\s*=\s*)\S+", r"\g<1>Build/" + name, dsc, count=1)
     dsc = re.sub(r"(FLASH_DEFINITION\s*=\s*)\S+", r"\g<1>" + pkg + "/" + name + ".fdf", dsc, count=1)
@@ -181,11 +215,17 @@ def main():
             tail.append("  gSetupPkgTokenSpaceGuid.PcdBootTriggerTouchWindowMs|3000")
     tail.append("\n[Components.%s]" % arch)
     tail.append("  SetupPkg/FormBrowserDxe/FormBrowserDxe.inf")
-    tail.append("  %s {\n    <Defines>\n      FILE_GUID = %s\n  }" % (setup_inf, SETUP_APP_FILE_GUID))
-    tail.append("  SetupPkg/BootMenuApp/BootMenuApp.inf")
+    # With --csm, the applications that boot an option also need the legacy
+    # boot support (each module has its own UefiBootManagerLib instance).
+    app_libs = "    <LibraryClasses>\n      NULL|CsmPkg/Library/LegacyBootManagerLib/LegacyBootManagerLib.inf\n" if a.csm else ""
+    tail.append("  %s {\n    <Defines>\n      FILE_GUID = %s\n%s  }" % (setup_inf, SETUP_APP_FILE_GUID, app_libs))
+    tail.append("  SetupPkg/BootMenuApp/BootMenuApp.inf" + (" {\n%s  }" % app_libs if a.csm else ""))
     tail.append("  SetupPkg/BootTriggerDxe/BootTriggerDxe.inf {\n    <LibraryClasses>\n      BootTriggerPlatformLib|%s\n  }" % trigger_lib)
     if use_vk:
         tail.append("  VirtualKeyboardPkg/VirtualKeyboardDxe/VirtualKeyboardDxe.inf")
+    if a.csm:
+        tail.extend("  " + inf for inf in CSM_DXE)
+        tail.append("  CsmPkg/Csm16/Csm16.inf")
     if a.hwmon:
         tail.append("  SetupPkg/HwMonitorDxe/HwMonitorDxe.inf")
         if a.test:
@@ -208,6 +248,9 @@ def main():
             "INF  SetupPkg/BootTriggerDxe/BootTriggerDxe.inf"]
     if use_vk:
         infs.append("INF  VirtualKeyboardPkg/VirtualKeyboardDxe/VirtualKeyboardDxe.inf")
+    if a.csm:
+        infs.extend("INF  " + inf for inf in CSM_DXE)
+        infs.append("INF  RuleOverride=CSM CsmPkg/Csm16/Csm16.inf")
     if a.hwmon:
         infs.append("INF  SetupPkg/HwMonitorDxe/HwMonitorDxe.inf")
         if a.test:
@@ -240,6 +283,11 @@ def main():
                 break
     if new is None:
         sys.exit("gen_platform: cannot find the DXE FV (HiiDatabaseDxe) in %s" % fdf_rel)
+    if a.csm:
+        new = new.rstrip() + ("\n\n[Rule.Common.USER_DEFINED.CSM]\n"
+                              "  FILE FREEFORM = $(NAMED_GUID) {\n"
+                              "    RAW BIN                |.bin\n"
+                              "  }\n")
     open(os.path.join(out_pkg, name + ".fdf"), "w", encoding="utf-8", newline="\n").write(new)
     print(pkg + "/" + name + ".dsc")
 

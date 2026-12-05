@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Build an upstream platform with SetupPkg integrated (upstream unmodified).
-# Usage: scripts/build-platform.sh <ovmf-x64|ovmf-ia32x64|armvirt-aarch64> <TUI|GUI> [DEBUG|RELEASE] [--lang EN|EN_JA] [--rotation 0|90|180|270] [--test] [--hwinfo] [--hwmon] [-- extra build args]
+# Usage: scripts/build-platform.sh <ovmf-x64|ovmf-ia32x64|armvirt-aarch64> <TUI|GUI> [DEBUG|RELEASE] [--lang EN|EN_JA] [--rotation 0|90|180|270] [--test] [--hwinfo] [--hwmon] [--csm] [-- extra build args]
 set -eo pipefail
 PLAT="$1"; UI="$2"; TARGET="${3:-DEBUG}"; shift 2; [ $# -gt 0 ] && shift
-LANG_OPT=EN; ROT=0; TEST=""; HW=""; EXTRA=()
+LANG_OPT=EN; ROT=0; TEST=""; HW=""; CSM=""; EXTRA=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --lang) LANG_OPT="$2"; shift 2 ;;
     --rotation) ROT="$2"; shift 2 ;;
     --test) TEST="--test"; shift ;;
     --hwinfo|--hwmon) HW="$HW $1"; shift ;;
+    --csm) CSM="--csm"; shift ;;
     --) shift; EXTRA=("$@"); break ;;
     *) EXTRA+=("$1"); shift ;;
   esac
@@ -27,7 +28,11 @@ case "$PLAT" in
 esac
 
 DSC=$(python3 "$SCRIPT_DIR/gen_platform.py" --edk2 "$EDK2_SRC" --out "$WORKSPACE/Generated" \
-      --platform "$PLAT" --ui "$UI" --lang "$LANG_OPT" --rotation "$ROT" $TEST $HW \
-      --roots "$SETUP_ROOT:$UI_ROOT/edk2-tui:$UI_ROOT/edk2-gui:$UI_ROOT/edk2-virtual-keyboard")
+      --platform "$PLAT" --ui "$UI" --lang "$LANG_OPT" --rotation "$ROT" $TEST $HW $CSM \
+      --roots "$SETUP_ROOT:$UI_ROOT/edk2-tui:$UI_ROOT/edk2-gui:$UI_ROOT/edk2-virtual-keyboard:$UI_ROOT/edk2-csm")
+if [ -n "$CSM" ]; then
+  # CSM16 (SeaBIOS, LGPLv3) is built from source, not kept in any repository.
+  bash "$UI_ROOT/edk2-csm/scripts/build-csm16.sh"
+fi
 cd "$WORKSPACE"
 build -p "$DSC" -a $ARCH -b "$TARGET" -t "${TOOLCHAIN:-GCC}" -n "$(nproc)" "${EXTRA[@]}"

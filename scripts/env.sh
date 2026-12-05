@@ -48,6 +48,10 @@ export EDK2_SRC
 
 export EDK_TOOLS_PATH="$EDK2_SRC/BaseTools"
 export PACKAGES_PATH="$EDK2_SRC:$SETUP_ROOT:$UI_ROOT/edk2-tui:$UI_ROOT/edk2-gui:$UI_ROOT/edk2-virtual-keyboard:$WORKSPACE/Generated"
+# Optional: legacy BIOS boot (edk2-csm), when checked out beside the others.
+if [ -d "$UI_ROOT/edk2-csm" ]; then
+  PACKAGES_PATH="$PACKAGES_PATH:$UI_ROOT/edk2-csm"
+fi
 export GCC5_AARCH64_PREFIX="${GCC5_AARCH64_PREFIX:-aarch64-linux-gnu-}"
 export GCC_AARCH64_PREFIX="${GCC_AARCH64_PREFIX:-aarch64-linux-gnu-}"
 export PYTHON_COMMAND="${PYTHON_COMMAND:-python3}"

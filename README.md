@@ -90,7 +90,12 @@ Options of `build-platform.sh`:
     --rotation 0|90|180|270   screen rotation, GUI only
     --hwinfo                  show processor, memory, board and BIOS on Main
     --hwmon                   show a live hardware monitor on Main
+    --csm                     legacy BIOS boot (x86 OVMF; needs edk2-csm, see below)
     --test                    add the test drivers used by tests/
+
+`--csm` uses [csm](https://github.com/NutriaBoot/csm) (CsmPkg), checked out
+as `edk2-csm` next to the other repositories. It builds the CSM16 binary from
+SeaBIOS (LGPLv3) during the build.
 
 ## Hardware monitor
 
