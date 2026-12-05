@@ -142,6 +142,7 @@ DSC:
       DEFINE SETUP_ROTATION = 0
       DEFINE SETUP_LEGACY_BOOT = FALSE
       DEFINE SETUP_BOOT_TRIGGER_LIB = SetupPkg/Library/BootTriggerPlatformLibNull/BootTriggerPlatformLibNull.inf
+      DEFINE SETUP_DXE_ARCH = X64    # when PEI and DXE use different architectures
 
     !include SetupPkg/SetupPkgLibs.dsc.inc
     !include SetupPkg/SetupPkgComponents.dsc.inc

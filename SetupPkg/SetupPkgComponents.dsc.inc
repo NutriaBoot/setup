@@ -17,6 +17,10 @@
 #    -D SETUP_LEGACY_BOOT=TRUE   link CsmPkg LegacyBootManagerLib into the
 #                                applications that boot an option (CSM builds)
 #    -D SETUP_BOOT_TRIGGER_LIB=<inf>  BootTriggerPlatformLib instance
+#    -D SETUP_DXE_ARCH=X64       build the modules for this architecture only
+#                                (default: all architectures of the
+#                                platform; set it when PEI is IA32 and DXE
+#                                is X64, or GenFds cannot pick the output)
 #
 #  Copyright (c) 2026, edk2-setup contributors.
 #  SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -36,6 +40,9 @@
 !endif
 !ifndef SETUP_BOOT_TRIGGER_LIB
   DEFINE SETUP_BOOT_TRIGGER_LIB = SetupPkg/Library/BootTriggerPlatformLibNull/BootTriggerPlatformLibNull.inf
+!endif
+!ifndef SETUP_DXE_ARCH
+  DEFINE SETUP_DXE_ARCH = common
 !endif
 
 [LibraryClasses.common.DXE_DRIVER]
@@ -65,7 +72,7 @@
   gSetupPkgTokenSpaceGuid.PcdSetupHwInfo|TRUE
 !endif
 
-[Components]
+[Components.$(SETUP_DXE_ARCH)]
   # DEFINEs inside a section are local to it.
 !if $(SETUP_LANG) == EN_JA
   DEFINE SETUP_APP_INF = SetupPkg/SetupApp/SetupAppEnJa.inf
