@@ -29,8 +29,16 @@
 #define SETUP_APP_FILE_GUID \
   { 0x462CAA21, 0x7614, 0x4503, { 0x83, 0x6E, 0x8A, 0xB6, 0xF4, 0x66, 0x23, 0x31 } }
 
+///
+/// Event group signalled when a Setup UI (setup, boot menu, form browser)
+/// takes the screen and the pointer. Boot-time touch triggers stop reading
+/// the pointer then, so the UI gets every touch.
+///
+#define SETUP_UI_OPENED_EVENT_GUID   { 0x4f6c0b37, 0x91de, 0x4a28, { 0xb5, 0x63, 0x2e, 0x97, 0x0d, 0xc4, 0x18, 0xa6 } }
+
 extern EFI_GUID  gSetupRootFormSetClassGuid;
 extern EFI_GUID  gSetupAppFormSetGuid;
 extern EFI_GUID  gSetupAppFileGuid;
+extern EFI_GUID  gSetupUiOpenedEventGuid;
 
 #endif

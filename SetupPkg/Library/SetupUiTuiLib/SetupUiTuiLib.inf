@@ -22,9 +22,13 @@
   TuiPkg/TuiPkg.dec
 
 [LibraryClasses]
+  UefiLib
   TuiLib
   SetupLangLib
   BaseLib
   BaseMemoryLib
   MemoryAllocationLib
   UefiBootServicesTableLib
+
+[Guids]
+  gSetupUiOpenedEventGuid

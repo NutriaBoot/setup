@@ -12,6 +12,8 @@
 
 #include <Uefi.h>
 #include <Library/SetupUiLib.h>
+#include <Library/UefiLib.h>
+#include <Guid/SetupPkgGuids.h>
 #include <Library/SetupLangLib.h>
 #include <Library/GuiLib.h>
 #include <Library/BaseLib.h>
@@ -403,6 +405,8 @@ SetupUiOpen (
 
   SetStrings (C);
   *Ctx = C;
+  // Boot-time touch triggers stop reading the pointer: this UI owns it now.
+  EfiEventGroupSignal (&gSetupUiOpenedEventGuid);
   return EFI_SUCCESS;
 }
 

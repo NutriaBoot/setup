@@ -509,6 +509,25 @@ OnReadyToBoot (
   }
 }
 
+/**
+  A Setup UI took the screen: it reads the pointer itself from now on
+  (BDS signals no ReadyToBoot when it starts the boot manager menu).
+**/
+STATIC
+VOID
+EFIAPI
+OnUiOpened (
+  IN EFI_EVENT  Event,
+  IN VOID       *Context
+  )
+{
+  if (!mTouchDone) {
+    DEBUG ((DEBUG_INFO, "BootTrigger: touch window closed (UI opened)\n"));
+  }
+
+  mTouchDone = TRUE;
+}
+
 STATIC
 EFI_STATUS
 EFIAPI
@@ -670,6 +689,7 @@ BootTriggerDxeEntry (
 {
   EFI_STATUS  Status;
   EFI_EVENT   ReadyToBoot;
+  EFI_EVENT   UiOpened;
 
   RegisterKeys ();
 
@@ -699,6 +719,7 @@ BootTriggerDxeEntry (
 
   gBS->SetTimer (mPollEvent, TimerPeriodic, POLL_MS * 10000);
   EfiCreateEventReadyToBootEx (TPL_CALLBACK, OnReadyToBoot, NULL, &ReadyToBoot);
+  gBS->CreateEventEx (EVT_NOTIFY_SIGNAL, TPL_CALLBACK, OnUiOpened, NULL, &gSetupUiOpenedEventGuid, &UiOpened);
 
   mHandle = NULL;
   return gBS->InstallMultipleProtocolInterfaces (

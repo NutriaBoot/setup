@@ -22,6 +22,7 @@
   GuiPkg/GuiPkg.dec
 
 [LibraryClasses]
+  UefiLib
   GuiLib
   SetupLangLib
   BaseLib
@@ -32,3 +33,6 @@
 
 [Pcd]
   gGuiPkgTokenSpaceGuid.PcdGuiRotation
+
+[Guids]
+  gSetupUiOpenedEventGuid

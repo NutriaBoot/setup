@@ -37,6 +37,7 @@
 
 [Guids]
   gSetupAppFileGuid
+  gSetupUiOpenedEventGuid               ## CONSUMES ## Event
   gEfiGlobalVariableGuid
   gEfiConsoleInDeviceGuid               ## PRODUCES
 
