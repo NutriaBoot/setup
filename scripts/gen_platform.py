@@ -184,7 +184,7 @@ def main():
     defines = [("SETUP_UI", a.ui), ("SETUP_LANG", a.lang), ("SETUP_UI_TEST", "TRUE" if a.test else "FALSE"),
                ("SETUP_HWINFO", "TRUE" if a.hwinfo else "FALSE"), ("SETUP_HWMON", "TRUE" if a.hwmon else "FALSE"),
                ("SETUP_ROTATION", str(a.rotation)), ("SETUP_LEGACY_BOOT", "TRUE" if a.csm else "FALSE"),
-               ("SETUP_BOOT_TRIGGER_LIB", trigger_lib)]
+               ("SETUP_BOOT_TRIGGER_LIB", trigger_lib), ("SETUP_DXE_ARCH", arch)]
     dsc = re.sub(r"(\[Defines\][^\n]*\n)", lambda m: m.group(1) + "".join("  DEFINE %s = %s\n" % d for d in defines),
                  dsc, count=1)
     have_vk = any(os.path.exists(os.path.join(r, "VirtualKeyboardPkg", "VirtualKeyboardDxe", "VirtualKeyboardDxe.inf"))

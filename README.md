@@ -128,10 +128,11 @@ SeaBIOS (LGPLv3) during the build.
 
 `build-platform.sh` derives its platforms from upstream OVMF and ArmVirtQemu.
 A platform kept in its own repository includes SetupPkg directly. Add the
-SetupPkg, TuiPkg or GuiPkg directories to `PACKAGES_PATH`, define the
-selection macros in the `[Defines]` section of the platform DSC (they are
-read by all three include files), and include the files at the end of the
-DSC:
+SetupPkg, TuiPkg or GuiPkg directories to `PACKAGES_PATH`, define all of the
+following macros in the `[Defines]` section of the platform DSC, and include
+the files at the end of the DSC. The include files read these macros but
+cannot supply defaults, since a DEFINE inside an included file is local to
+its section. `SETUP_DXE_ARCH` is the architecture of the DXE phase.
 
     [Defines]
       DEFINE SETUP_UI      = TUI
@@ -142,7 +143,7 @@ DSC:
       DEFINE SETUP_ROTATION = 0
       DEFINE SETUP_LEGACY_BOOT = FALSE
       DEFINE SETUP_BOOT_TRIGGER_LIB = SetupPkg/Library/BootTriggerPlatformLibNull/BootTriggerPlatformLibNull.inf
-      DEFINE SETUP_DXE_ARCH = X64    # when PEI and DXE use different architectures
+      DEFINE SETUP_DXE_ARCH = X64
 
     !include SetupPkg/SetupPkgLibs.dsc.inc
     !include SetupPkg/SetupPkgComponents.dsc.inc
