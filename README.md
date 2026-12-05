@@ -100,6 +100,38 @@ Options of `build-platform.sh`:
 as `edk2-csm` next to the other repositories. It builds the CSM16 binary from
 SeaBIOS (LGPLv3) during the build.
 
+## Using SetupPkg in a platform
+
+`build-platform.sh` derives its platforms from upstream OVMF and ArmVirtQemu.
+A platform kept in its own repository includes SetupPkg directly. Add the
+SetupPkg, TuiPkg or GuiPkg directories to `PACKAGES_PATH`, define the
+selection macros in the `[Defines]` section of the platform DSC (they are
+read by all three include files), and include the files at the end of the
+DSC:
+
+    [Defines]
+      DEFINE SETUP_UI      = TUI
+      DEFINE SETUP_LANG    = EN
+      DEFINE SETUP_UI_TEST = FALSE
+      DEFINE SETUP_HWINFO  = TRUE
+      DEFINE SETUP_HWMON   = FALSE
+      DEFINE SETUP_ROTATION = 0
+      DEFINE SETUP_LEGACY_BOOT = FALSE
+      DEFINE SETUP_BOOT_TRIGGER_LIB = SetupPkg/Library/BootTriggerPlatformLibNull/BootTriggerPlatformLibNull.inf
+
+    !include SetupPkg/SetupPkgLibs.dsc.inc
+    !include SetupPkg/SetupPkgComponents.dsc.inc
+
+In the FDF, include the modules in the DXE firmware volume:
+
+    !include SetupPkg/SetupPkg.fdf.inc
+
+The platform must not build the MdeModulePkg modules SetupPkg replaces:
+SetupBrowserDxe, DisplayEngineDxe, UiApp, BootManagerMenuApp and LogoDxe.
+SetupApp takes the file GUID of UiApp, so the platform boot manager library
+registers it as the firmware setup option. `SETUP_LEGACY_BOOT = TRUE` links
+the CsmPkg legacy boot support into the applications and needs edk2-csm.
+
 ## Boot screen
 
 The generated platform shows the NutriaBoot logo (`SetupPkg/Logo`, the
