@@ -55,7 +55,10 @@ saved.
 
 Saving reports each storage that failed; the others are still saved.
 
-## Build (WSL / Linux)
+## Build (Linux)
+
+Requirements (Ubuntu / Debian names): `build-essential uuid-dev nasm acpica-tools
+python3 git`, and `gcc-aarch64-linux-gnu` for AArch64. Windows: use WSL.
 
 ```sh
 # The scripts expect these four folders side by side.
@@ -64,11 +67,17 @@ git clone https://github.com/NutriaBoot/tui edk2-tui
 git clone https://github.com/NutriaBoot/gui edk2-gui
 git clone https://github.com/NutriaBoot/vkbd edk2-virtual-keyboard
 cd edk2-setup
-scripts/build-platform.sh ovmf-x64 TUI DEBUG            # PC
+scripts/build-platform.sh ovmf-x64 TUI DEBUG                # PC
 scripts/build-platform.sh ovmf-x64 GUI DEBUG --lang EN_JA   # tablet
 scripts/build-platform.sh ovmf-x64 GUI DEBUG --rotation 90  # portrait panel
 scripts/build-platform.sh armvirt-aarch64 TUI DEBUG
 ```
+
+Upstream EDK II is the `edk2` submodule, pinned to edk2-stable202611; the
+first build also builds its BaseTools. Output goes to `../workspace`
+(`$EDK2_UI_WORKSPACE` overrides it; under WSL with the sources on a Windows
+drive, `~/.cache/edk2-ui-ws` is used because `/mnt/...` is slow), e.g.
+`workspace/Build/SetupOvmfX64TUI/DEBUG_GCC/FV/OVMF.fd`.
 
 `--test` adds DriverSample, SetupTestDxe and QEMU trigger buttons.
 
@@ -84,9 +93,23 @@ or EC. A platform driver reports them by installing a `SETUP_SENSOR_PROTOCOL`
 (`Read` returns name, kind, value, gauge range and warning limits); every
 instance is shown. Any form can place the monitor with a GUID opcode of
 `SETUP_IFR_MONITOR_GUID`; SetupApp puts it at the top of Main.
-Upstream is pinned by the `edk2` submodule (edk2-stable202611).
 
-## Tests (QEMU, Windows host + WSL build)
+## Tests (QEMU)
+
+The tests drive QEMU (`qemu-system-x86_64` / `qemu-system-aarch64` in `PATH`)
+with Python 3 (`pip install pillow` for the GUI tests). They take a firmware
+directory: build with `--test`, then copy the images there with
+`scripts/collect-fw.sh`.
+
+```sh
+scripts/build-platform.sh ovmf-x64 TUI DEBUG --test
+scripts/collect-fw.sh ovmf-x64 TUI DEBUG        # -> out/fw/ovmf-x64-tui-debug
+python3 tests/m3_form_browser.py out/fw/ovmf-x64-tui-debug
+```
+
+Upstream OVMF for `m0_boot.py`: `scripts/build.sh OvmfPkg/OvmfPkgX64.dsc X64 DEBUG`,
+then `scripts/collect-fw.sh --upstream OvmfX64 X64 DEBUG ovmf-x64`.
+
 
 | Test | Milestone |
 | --- | --- |

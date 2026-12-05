@@ -2,7 +2,8 @@
 # Quiet build wrapper: full log to $WORKSPACE/logs, prints only diagnostics + status.
 # Usage: scripts/b.sh <dsc> <ARCH> <TARGET> [build args...]
 DIR="$(cd "$(dirname "$0")" && pwd)"
-WS="${EDK2_UI_WORKSPACE:-$HOME/.cache/edk2-ui-ws}"
+. "$(cd "$(dirname "$0")" && pwd)/workspace.sh"
+WS="$WORKSPACE"
 mkdir -p "$WS/logs"
 LOG="$WS/logs/$(basename "$1" .dsc)-$2-$3.log"
 S=$(date +%s)

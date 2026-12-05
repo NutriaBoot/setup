@@ -4,7 +4,8 @@
 # Reports go to $WORKSPACE/reports/. Then run scripts/size_report.py.
 set -eo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-WS="${EDK2_UI_WORKSPACE:-$HOME/.cache/edk2-ui-ws}"
+. "$(cd "$(dirname "$0")" && pwd)/workspace.sh"
+WS="$WORKSPACE"
 R="$WS/reports"
 mkdir -p "$R"
 REP=(-Y FLASH -Y LIBRARY -Y PCD)

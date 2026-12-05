@@ -10,7 +10,17 @@ import os
 import re
 import sys
 
-WS = os.environ.get("EDK2_UI_WORKSPACE", os.path.expanduser("~/.cache/edk2-ui-ws"))
+def _workspace():
+    """Same rule as scripts/workspace.sh."""
+    if os.environ.get("EDK2_UI_WORKSPACE"):
+        return os.environ["EDK2_UI_WORKSPACE"]
+    setup = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if setup.startswith("/mnt/"):
+        return os.path.expanduser("~/.cache/edk2-ui-ws")
+    return os.path.join(os.path.dirname(setup), "workspace")
+
+
+WS = _workspace()
 R = os.path.join(WS, "reports")
 
 BUILDS = [

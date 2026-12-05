@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Common environment for building with upstream EDK II + external packages.
-# Source this file from WSL/Linux bash.
+# Source this file from bash on Linux (or WSL).
 #
 #   SETUP_ROOT : this repository (edk2-setup)
 #   UI_ROOT    : parent directory holding edk2-tui / edk2-gui / edk2-virtual-keyboard
-#   WORKSPACE  : build output + Conf (kept on a native Linux FS for speed)
+#   WORKSPACE  : build output + Conf (scripts/workspace.sh; EDK2_UI_WORKSPACE overrides)
 #   EDK2_SRC   : upstream EDK II used for the build. The pinned commit is the
 #                `edk2` submodule of this repo. When this repo lives on a slow
 #                filesystem (e.g. /mnt/<drive> under WSL), a mirror at the same
@@ -14,7 +14,7 @@ SETUP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 UI_ROOT="$(cd "$SETUP_ROOT/.." && pwd)"
 export SETUP_ROOT UI_ROOT
 
-export WORKSPACE="${EDK2_UI_WORKSPACE:-$HOME/.cache/edk2-ui-ws}"
+. "$SETUP_ROOT/scripts/workspace.sh"
 mkdir -p "$WORKSPACE"
 
 EDK2_PIN="$( (git -C "$SETUP_ROOT" ls-tree HEAD edk2 2>/dev/null || true) | awk '{print $3}')"
