@@ -33,6 +33,7 @@
 #include <Library/UefiBootManagerLib.h>
 #include <Library/PcdLib.h>
 #include <Library/DebugLib.h>
+#include <Library/ReportStatusCodeLib.h>
 #include <Protocol/SetupMonitor.h>
 #include "SetupAppData.h"
 #include "HwInfo.h"
@@ -898,6 +899,10 @@ SetupAppMain (
   EFI_GUID                    Guid;
   EFI_STRING_ID               T;
   EFI_STRING_ID               H;
+
+  // Entering Setup: the progress code of the MdeModulePkg front page, for
+  // drivers that guard Setup (a Setup password asks for it here).
+  REPORT_STATUS_CODE (EFI_PROGRESS_CODE, (EFI_SOFTWARE_DXE_BS_DRIVER | EFI_SW_PC_USER_SETUP));
 
   Status = gBS->LocateProtocol (&gEfiFormBrowser2ProtocolGuid, NULL, (VOID **)&Browser);
   if (EFI_ERROR (Status)) {

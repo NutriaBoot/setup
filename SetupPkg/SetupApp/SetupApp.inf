@@ -41,6 +41,7 @@
   UefiBootManagerLib
   PcdLib
   DebugLib
+  ReportStatusCodeLib
 
 [Guids]
   gEfiGlobalVariableGuid
