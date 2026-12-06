@@ -33,6 +33,7 @@
 #include <Library/MemoryAllocationLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
+#include <Library/UefiRuntimeServicesTableLib.h>
 #include <Library/PrintLib.h>
 #include <Library/PcdLib.h>
 #include <Library/DebugLib.h>
@@ -427,6 +428,87 @@ KeyName (
   }
 }
 
+/**
+  Whether a Key#### variable binds Scan without modifiers, so that the key
+  works in this boot. A platform setting may delete the Key#### variable of
+  a key it turns off (for example the boot menu key) before the boot
+  manager starts its hot key service. With PcdBootTriggerRegisterKeys FALSE
+  the platform binds the keys in its own way: TRUE.
+
+  @param[in] Scan  The scan code.
+
+  @retval TRUE   The key is bound, or the keys are not registered here.
+  @retval FALSE  No Key#### variable binds the key.
+**/
+STATIC
+BOOLEAN
+KeyBound (
+  IN UINT16  Scan
+  )
+{
+  CHAR16          *Name;
+  CHAR16          *Larger;
+  UINTN           NameSize;
+  EFI_GUID        Guid;
+  UINTN           Size;
+  EFI_STATUS      Status;
+  EFI_KEY_OPTION  *Opt;
+  EFI_INPUT_KEY   *Keys;
+  BOOLEAN         Found;
+
+  if (!PcdGetBool (PcdBootTriggerRegisterKeys)) {
+    return TRUE;
+  }
+
+  NameSize = 128 * sizeof (CHAR16);
+  Name     = AllocateZeroPool (NameSize);
+  if (Name == NULL) {
+    return TRUE;
+  }
+
+  Found = FALSE;
+  ZeroMem (&Guid, sizeof (Guid));
+  while (!Found) {
+    Size   = NameSize;
+    Status = gRT->GetNextVariableName (&Size, Name, &Guid);
+    if (Status == EFI_BUFFER_TOO_SMALL) {
+      Larger = ReallocatePool (NameSize, Size, Name);
+      if (Larger == NULL) {
+        break;
+      }
+
+      Name     = Larger;
+      NameSize = Size;
+      Status   = gRT->GetNextVariableName (&Size, Name, &Guid);
+    }
+
+    if (EFI_ERROR (Status)) {
+      break;
+    }
+
+    if (!CompareGuid (&Guid, &gEfiGlobalVariableGuid) || (StrLen (Name) != 7) || (StrnCmp (Name, L"Key", 3) != 0)) {
+      continue;
+    }
+
+    GetEfiGlobalVariable2 (Name, (VOID **)&Opt, &Size);
+    if (Opt == NULL) {
+      continue;
+    }
+
+    Keys = (EFI_INPUT_KEY *)(Opt + 1);
+    if ((Size >= sizeof (EFI_KEY_OPTION) + sizeof (EFI_INPUT_KEY)) && (Opt->KeyData.PackedValue == (1u << 30)) &&
+        (Keys[0].ScanCode == Scan) && (Keys[0].UnicodeChar == CHAR_NULL))
+    {
+      Found = TRUE;
+    }
+
+    FreePool (Opt);
+  }
+
+  FreePool (Name);
+  return Found;
+}
+
 /** Name of platform button Bit (PcdBootTriggerButtonNames, ';' separated). */
 STATIC
 VOID
@@ -518,12 +600,12 @@ HintTexts (
   }
 
   Key = KeyName (PcdGet16 (PcdBootTriggerSetupScanCode));
-  if (Key != NULL) {
+  if ((Key != NULL) && KeyBound (PcdGet16 (PcdBootTriggerSetupScanCode))) {
     UnicodeSPrint (Setup, Size, L"%s %s", Key, SetupStr (SetupStrHintSetup));
   }
 
   Key = KeyName (PcdGet16 (PcdBootTriggerBootMenuScanCode));
-  if (Key != NULL) {
+  if ((Key != NULL) && KeyBound (PcdGet16 (PcdBootTriggerBootMenuScanCode))) {
     UnicodeSPrint (Menu, Size, L"%s %s", Key, SetupStr (SetupStrHintBootMenu));
   }
 }

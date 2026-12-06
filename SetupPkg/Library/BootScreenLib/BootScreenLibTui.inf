@@ -31,6 +31,7 @@
   MemoryAllocationLib
   UefiBootServicesTableLib
   UefiLib
+  UefiRuntimeServicesTableLib
   PrintLib
   PcdLib
   DebugLib
@@ -48,9 +49,11 @@
 
 [Guids]
   gEfiGlobalVariableGuid                ## SOMETIMES_CONSUMES ## Variable:L"BootNext"
+  gEfiGlobalVariableGuid                ## SOMETIMES_CONSUMES ## Variable:L"Key####"
 
 [Pcd]
   gSetupPkgTokenSpaceGuid.PcdBootTriggerMap
+  gSetupPkgTokenSpaceGuid.PcdBootTriggerRegisterKeys
   gSetupPkgTokenSpaceGuid.PcdBootTriggerSetupScanCode
   gSetupPkgTokenSpaceGuid.PcdBootTriggerBootMenuScanCode
   gSetupPkgTokenSpaceGuid.PcdBootTriggerButtonNames
