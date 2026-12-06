@@ -3,8 +3,8 @@
 
   Publishes a root formset whose first form lists the top-level categories
   (Main, Advanced, Boot, Save & Exit). Advanced links every platform-setup
-  formset found in the HII database; Boot edits BootOrder/Timeout and offers
-  one-time boot. Formsets listed in PcdSetupFormSetOrder become additional
+  formset found in the HII database; Boot edits BootOrder/Timeout (and
+  DriverOrder when there are Driver#### options) and offers one-time boot. Formsets listed in PcdSetupFormSetOrder become additional
   top-level tabs. Everything is shown by the Form Browser via SendForm.
 
   Copyright (c) 2026, edk2-setup contributors.
@@ -63,6 +63,9 @@ STATIC EFI_BOOT_MANAGER_LOAD_OPTION  *mBoot;
 STATIC UINTN                         mBootCount;
 STATIC BOOLEAN                       *mBootShown;      ///< option editable / shown in the list
 STATIC INTN                          mBootOnce = -1;
+STATIC EFI_BOOT_MANAGER_LOAD_OPTION  *mDriver;
+STATIC UINTN                         mDriverCount;
+STATIC BOOLEAN                       *mDriverShown;    ///< driver option editable / shown in the list
 STATIC CHAR8                         mLang[8][16];          ///< PlatformLangCodes entries
 STATIC UINTN                         mLangCount;
 
@@ -213,6 +216,34 @@ LoadBootOptions (
   for (I = 0; I < mBootCount; I++) {
     mBootShown[I] = (BOOLEAN)(((mBoot[I].Attributes & LOAD_OPTION_HIDDEN) == 0) && !IsSelfOption (&mBoot[I]));
   }
+
+  mDriver      = EfiBootManagerGetLoadOptions (&mDriverCount, LoadOptionTypeDriver);
+  mDriverShown = AllocateZeroPool ((mDriverCount + 1) * sizeof (BOOLEAN));
+  if (mDriverShown == NULL) {
+    mDriverCount = 0;
+    return;
+  }
+
+  for (I = 0; I < mDriverCount; I++) {
+    mDriverShown[I] = (BOOLEAN)((mDriver[I].Attributes & LOAD_OPTION_HIDDEN) == 0);
+  }
+}
+
+STATIC
+INTN
+DriverIndex (
+  IN UINTN  Number
+  )
+{
+  UINTN  I;
+
+  for (I = 0; I < mDriverCount; I++) {
+    if (mDriver[I].OptionNumber == Number) {
+      return (INTN)I;
+    }
+  }
+
+  return -1;
 }
 
 STATIC
@@ -277,6 +308,21 @@ ReadConfig (
     Idx = BootIndex (Order[I]);
     if ((Idx >= 0) && mBootShown[Idx]) {
       Cfg->BootOrder[N++] = (UINT32)Order[I] + 1;
+    }
+  }
+
+  FreePool (Order);
+
+  GetEfiGlobalVariable2 (EFI_DRIVER_ORDER_VARIABLE_NAME, (VOID **)&Order, &Size);
+  if (Order == NULL) {
+    return;
+  }
+
+  N = 0;
+  for (I = 0; I < Size / sizeof (UINT16) && N < SETUP_APP_MAX_BOOT; I++) {
+    Idx = DriverIndex (Order[I]);
+    if ((Idx >= 0) && mDriverShown[Idx]) {
+      Cfg->DriverOrder[N++] = (UINT32)Order[I] + 1;
     }
   }
 
@@ -347,6 +393,51 @@ WriteConfig (
 
   Status = gRT->SetVariable (
                   EFI_BOOT_ORDER_VARIABLE_NAME,
+                  &gEfiGlobalVariableGuid,
+                  EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS | EFI_VARIABLE_NON_VOLATILE,
+                  N * sizeof (UINT16),
+                  New
+                  );
+  if (Old != NULL) {
+    FreePool (Old);
+  }
+
+  FreePool (New);
+  if (EFI_ERROR (Status) || (Cfg->DriverOrder[0] == 0)) {
+    return Status;
+  }
+
+  //
+  // DriverOrder, the same way (only when the list was shown).
+  //
+  GetEfiGlobalVariable2 (EFI_DRIVER_ORDER_VARIABLE_NAME, (VOID **)&Old, &Size);
+  if (Old == NULL) {
+    Size = 0;
+  }
+
+  New = AllocateZeroPool (Size + SETUP_APP_MAX_BOOT * sizeof (UINT16));
+  if (New == NULL) {
+    if (Old != NULL) {
+      FreePool (Old);
+    }
+
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  N = 0;
+  for (I = 0; I < SETUP_APP_MAX_BOOT && Cfg->DriverOrder[I] != 0; I++) {
+    New[N++] = (UINT16)(Cfg->DriverOrder[I] - 1);
+  }
+
+  for (I = 0; (Old != NULL) && (I < Size / sizeof (UINT16)); I++) {
+    Idx = DriverIndex (Old[I]);
+    if ((Idx < 0) || !mDriverShown[Idx]) {
+      New[N++] = Old[I];
+    }
+  }
+
+  Status = gRT->SetVariable (
+                  EFI_DRIVER_ORDER_VARIABLE_NAME,
                   &gEfiGlobalVariableGuid,
                   EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS | EFI_VARIABLE_NON_VOLATILE,
                   N * sizeof (UINT16),
@@ -764,10 +855,46 @@ BuildBoot (
     }
   }
 
+  //
+  // Driver#### options (DriverOrder): the list is shown only when there are some.
+  //
+  HiiFreeOpCodeHandle (Opts);
+  Opts = HiiAllocateOpCodeHandle ();
+  N    = 0;
+  for (I = 0; (Opts != NULL) && (I < mDriverCount); I++) {
+    if (!mDriverShown[I]) {
+      continue;
+    }
+
+    Id = HiiSetString (mHii, 0, mDriver[I].Description, NULL);
+    HiiCreateOneOfOptionOpCode (Opts, Id, 0, EFI_IFR_TYPE_NUM_SIZE_32, (UINT64)mDriver[I].OptionNumber + 1);
+    N++;
+  }
+
+  if (N > 0) {
+    HiiCreateSubTitleOpCode (Start, STRING_TOKEN (STR_EMPTY), 0, 0, 0);
+    HiiCreateOrderedListOpCode (
+      Start,
+      KEY_DRIVER_ORDER,
+      VARSTORE_ID_CONFIG,
+      (UINT16)OFFSET_OF (SETUP_APP_CONFIG, DriverOrder),
+      STRING_TOKEN (STR_DRIVER_ORDER),
+      STRING_TOKEN (STR_DRIVER_ORDER_HELP),
+      0,
+      0,
+      EFI_IFR_TYPE_NUM_SIZE_32,
+      SETUP_APP_MAX_BOOT,
+      Opts,
+      NULL
+      );
+  }
+
   HiiUpdateForm (mHii, &gSetupAppFormSetGuid, FORM_BOOT, Start, Finish);
   HiiFreeOpCodeHandle (Start);
   HiiFreeOpCodeHandle (Finish);
-  HiiFreeOpCodeHandle (Opts);
+  if (Opts != NULL) {
+    HiiFreeOpCodeHandle (Opts);
+  }
 }
 
 STATIC
@@ -980,6 +1107,14 @@ SetupAppMain (
 
   if (mBoot != NULL) {
     EfiBootManagerFreeLoadOptions (mBoot, mBootCount);
+  }
+
+  if (mDriver != NULL) {
+    EfiBootManagerFreeLoadOptions (mDriver, mDriverCount);
+  }
+
+  if (mDriverShown != NULL) {
+    FreePool (mDriverShown);
   }
 
   if (mBootShown != NULL) {

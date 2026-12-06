@@ -40,6 +40,8 @@
 #string STR_BOOT_ORDER         #language en-US "Boot Option Priorities"
 #string STR_BOOT_ORDER_HELP    #language en-US "Devices are tried in this order at startup."
 #string STR_BOOT_OVERRIDE      #language en-US "Boot Override"
+#string STR_DRIVER_ORDER       #language en-US "Driver Option Priorities"
+#string STR_DRIVER_ORDER_HELP  #language en-US "The Driver#### options (DriverOrder) are loaded in this order at startup."
 #string STR_BOOT_ONCE_HELP     #language en-US "Leave Setup and boot this option once. The boot order is not changed."
 #string STR_SAVE_EXIT          #language en-US "Save Changes and Exit"
 #string STR_SAVE_EXIT_HELP     #language en-US "Save all changes and leave Setup."

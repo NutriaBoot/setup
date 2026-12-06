@@ -18,6 +18,7 @@ typedef struct {
   UINT8     Language;                        ///< index + 1 into PlatformLangCodes
   UINT8     Reserved;
   UINT32    BootOrder[SETUP_APP_MAX_BOOT];   ///< Boot#### number + 1, 0 terminated
+  UINT32    DriverOrder[SETUP_APP_MAX_BOOT]; ///< Driver#### number + 1, 0 terminated
 } SETUP_APP_CONFIG;
 
 #define LABEL_MAIN_START  0x1004
@@ -48,6 +49,7 @@ typedef struct {
 #define KEY_DISCARD       0x2004
 #define KEY_DEFAULTS      0x2005
 #define KEY_BOOT_ORDER    0x2010
+#define KEY_DRIVER_ORDER  0x2012
 #define KEY_BOOT_ONCE     0x2100     ///< + index
 #define KEY_ADV_GOTO      0x2300     ///< + index
 

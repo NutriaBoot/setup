@@ -40,6 +40,8 @@
 #string STR_BOOT_ORDER         #language ja-JP "起動順序"
 #string STR_BOOT_ORDER_HELP    #language ja-JP "起動時はこの順番でデバイスを試します。"
 #string STR_BOOT_OVERRIDE      #language ja-JP "一時起動"
+#string STR_DRIVER_ORDER       #language ja-JP "ドライバーの順序"
+#string STR_DRIVER_ORDER_HELP  #language ja-JP "起動時はこの順番でドライバー（Driver####）を読み込みます。"
 #string STR_BOOT_ONCE_HELP     #language ja-JP "セットアップを終了してこの項目から一度だけ起動します。起動順序は変わりません。"
 #string STR_SAVE_EXIT          #language ja-JP "変更を保存して終了"
 #string STR_SAVE_EXIT_HELP     #language ja-JP "すべての変更を保存してセットアップを終了します。"
