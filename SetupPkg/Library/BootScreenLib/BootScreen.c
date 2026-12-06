@@ -71,6 +71,7 @@ STATIC INT32      mBarH;
 STATIC INT32      mBarShown;
 STATIC INT32      mBarTarget;
 STATIC EFI_EVENT  mBarTimer;
+STATIC EFI_EVENT  mBarStopEvent;
 
 STATIC
 BOOLEAN
@@ -596,6 +597,23 @@ BarTick (
   mBarShown = Next;
 }
 
+/** ReadyToBoot: stop the bar timer. */
+STATIC
+VOID
+EFIAPI
+StopBar (
+  IN EFI_EVENT  Event,
+  IN VOID       *Context
+  )
+{
+  gBS->CloseEvent (Event);
+  mBarStopEvent = NULL;
+  if (mBarTimer != NULL) {
+    gBS->CloseEvent (mBarTimer);
+    mBarTimer = NULL;
+  }
+}
+
 STATIC
 VOID
 SetupBar (
@@ -622,6 +640,11 @@ SetupBar (
     gBS->CreateEvent (EVT_TIMER | EVT_NOTIFY_SIGNAL, TPL_CALLBACK, BarTick, NULL, &mBarTimer);
     if (mBarTimer != NULL) {
       gBS->SetTimer (mBarTimer, TimerPeriodic, BAR_TICK_MS * 10000);
+      // BDS does not call BootLogoDisableLogo: stop the animation when a
+      // boot option starts, so the timer never draws over an OS loader.
+      if (mBarStopEvent == NULL) {
+        EfiCreateEventReadyToBootEx (TPL_CALLBACK, StopBar, NULL, &mBarStopEvent);
+      }
     }
   }
 }

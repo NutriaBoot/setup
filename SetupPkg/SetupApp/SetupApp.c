@@ -247,7 +247,11 @@ ReadConfig (
   INTN    Idx;
 
   ZeroMem (Cfg, sizeof (*Cfg));
-  Size = sizeof (Cfg->Timeout);
+  // Without a Timeout variable BDS uses PcdPlatformBootTimeOut; start from
+  // it, so that saving Setup does not turn the timeout into 0 (no boot
+  // screen, no time to press the Setup key).
+  Cfg->Timeout = PcdGet16 (PcdPlatformBootTimeOut);
+  Size         = sizeof (Cfg->Timeout);
   gRT->GetVariable (EFI_TIME_OUT_VARIABLE_NAME, &gEfiGlobalVariableGuid, NULL, &Size, &Cfg->Timeout);
   {
     CHAR8  *Lang;

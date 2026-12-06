@@ -64,6 +64,7 @@
 
 [Pcd]
   gSetupPkgTokenSpaceGuid.PcdSetupFormSetOrder
+  gEfiMdePkgTokenSpaceGuid.PcdPlatformBootTimeOut         ## CONSUMES
 
 [FeaturePcd]
   gSetupPkgTokenSpaceGuid.PcdSetupHwInfo
