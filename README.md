@@ -121,8 +121,8 @@ Options of `build-platform.sh`:
     --test                    add the test drivers used by tests/
 
 `--csm` uses [csm](https://github.com/NutriaBoot/csm) (CsmPkg), checked out
-as `edk2-csm` next to the other repositories. It builds the CSM16 binary from
-SeaBIOS (LGPLv3) during the build.
+as `edk2-csm` next to the other repositories. The CSM16 binary (SeaBIOS,
+LGPLv3) is kept there; `--csm-sdcard` rebuilds it from source.
 
 ## Using SetupPkg in a platform
 

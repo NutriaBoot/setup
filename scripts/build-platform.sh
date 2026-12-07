@@ -32,7 +32,8 @@ DSC=$(python3 "$SCRIPT_DIR/gen_platform.py" --edk2 "$EDK2_SRC" --out "$WORKSPACE
       --platform "$PLAT" --ui "$UI" --lang "$LANG_OPT" --rotation "$ROT" $TEST $HW $CSM \
       --roots "$SETUP_ROOT:$UI_ROOT/edk2-tui:$UI_ROOT/edk2-gui:$UI_ROOT/edk2-virtual-keyboard:$UI_ROOT/edk2-csm")
 if [ -n "$CSM" ]; then
-  # CSM16 (SeaBIOS, LGPLv3) is built from source, not kept in any repository.
+  # CSM16 (SeaBIOS, LGPLv3): edk2-csm keeps the build without --sdcard;
+  # build-csm16.sh rebuilds it from source only for other options.
   bash "$UI_ROOT/edk2-csm/scripts/build-csm16.sh" $CSM16_OPTS
 fi
 cd "$WORKSPACE"
